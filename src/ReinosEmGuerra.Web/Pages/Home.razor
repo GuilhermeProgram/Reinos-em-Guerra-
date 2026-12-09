@@ -4,9 +4,12 @@
 
 <PageTitle>Reinos em Guerra</PageTitle>
 
-<FundoEras Animado="_config.AnimacoesDeFundo" />
+<Mundo3D Ativo="_config.Cenario3D"
+         Modo="@(_tela == Tela.Explorar ? "jogo" : "menu")"
+         AnimacoesDeFundo="_config.AnimacoesDeFundo"
+         AoMudarDisponibilidade="v => _mundoPronto = v" />
 
-<main class="tela">
+<main class="tela @(_tela == Tela.Explorar ? "explorando" : "")">
     @switch (_tela)
     {
         case Tela.Menu:
@@ -15,7 +18,7 @@
                 <h1><img class="logo" src="img/logo.svg" alt="Reinos em Guerra" width="1046" height="340" /></h1>
 
                 <nav class="menu-lista" aria-label="Menu principal">
-                    @foreach (var item in _itens)
+                    @foreach (var item in ItensVisiveis)
                     {
                         <div class="menu-linha">
                             <button type="button"
@@ -33,6 +36,16 @@
                     }
                 </nav>
                 <p class="dica-celular" aria-live="polite">@_emFoco?.Descricao</p>
+            </div>
+            break;
+
+        case Tela.Explorar:
+            <div class="hud">
+                <button type="button" class="voltar hud-voltar" @onclick="VoltarAoMenu">‹ Menu</button>
+                <p class="hud-dica teclado">WASD ou setas para andar · Shift corre · Espaço pula · arraste o mouse para girar a câmera</p>
+                <p class="hud-dica toque">Arraste a tela para girar a câmera</p>
+                <div id="joystick" class="joystick" aria-label="Joystick: mover o herói"><div class="pino"></div></div>
+                <button type="button" id="botao-pulo" class="botao-pulo" aria-label="Pular">Pular</button>
             </div>
             break;
 
@@ -112,6 +125,11 @@
                         <span>Mostrar dicas durante a partida</span>
                     </label>
                     <label class="alternar">
+                        <input type="checkbox" checked="@_config.Cenario3D"
+                               @onchange="e => Alterar(_config with { Cenario3D = (bool)e.Value! })" />
+                        <span>Cenário 3D realista no menu (desligue em celular mais fraco)</span>
+                    </label>
+                    <label class="alternar">
                         <input type="checkbox" checked="@_config.AnimacoesDeFundo"
                                @onchange="e => Alterar(_config with { AnimacoesDeFundo = (bool)e.Value! })" />
                         <span>Brasas animadas no menu</span>
@@ -147,25 +165,32 @@
                     <dd>Guilherme Rodrigues Leite, com apoio do Claude (Anthropic)</dd>
                     <dt>Fonte</dt>
                     <dd>Cinzel, de Natanael Gama (SIL Open Font License)</dd>
+                    <dt>Motor 3D</dt>
+                    <dd>Babylon.js, da Microsoft (Apache 2.0)</dd>
+                    <dt>Floresta e ruínas</dt>
+                    <dd>"Pine Forest with Montaigle Ruins" e céu "Evening Road 01", Poly Haven (CC0)</dd>
+                    <dt>Personagem provisório</dt>
+                    <dd>Modelo "Elf" e animações, Babylon.js Assets (CC BY 4.0)</dd>
                 </dl>
             </Painel>
             break;
     }
 </main>
 
-<footer class="rodape">
+<footer class="rodape @(_tela == Tela.Explorar ? "oculto" : "")">
     <span>v0.1</span>
     <a href="https://github.com/GuilhermeProgram/Reinos-em-Guerra-" target="_blank" rel="noopener">GitHub</a>
 </footer>
 
 @code {
-    private enum Tela { Menu, Jogar, Modos, Imperadores, Opcoes, Sobre, Creditos }
+    private enum Tela { Menu, Explorar, Jogar, Modos, Imperadores, Opcoes, Sobre, Creditos }
 
     private sealed record ItemMenu(string Texto, string Descricao, Tela Destino);
 
     private static readonly ItemMenu[] _itens =
     [
         new("Jogar", "Escolha o seu imperador e defenda o reino.", Tela.Jogar),
+        new("Explorar o reino (3D)", "Prova de conceito: ande pelas ruínas em terceira pessoa.", Tela.Explorar),
         new("Modos de jogo", "Defesa, já disponível, e Império, que chega em breve.", Tela.Modos),
         new("Imperadores", "Conheça os líderes, seus bônus e poderes especiais.", Tela.Imperadores),
         new("Opções do jogo", "Volume, velocidade, dicas e efeitos visuais.", Tela.Opcoes),
@@ -174,6 +199,11 @@
     ];
 
     private Tela _tela = Tela.Menu;
+    private bool _mundoPronto;
+
+    // "Explorar" só aparece quando o cenário 3D carregou neste aparelho.
+    private IEnumerable<ItemMenu> ItensVisiveis =>
+        _itens.Where(i => i.Destino != Tela.Explorar || _mundoPronto);
     private ItemMenu? _emFoco = _itens[0];
     private ImperadorId? _escolhido;
     private string? _aviso;

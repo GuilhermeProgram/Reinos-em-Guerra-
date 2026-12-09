@@ -411,3 +411,134 @@ h1 { margin: 0; line-height: 0; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
 }
+
+/* ---------- Cenário 3D ---------- */
+
+.mundo3d {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    outline: none;
+    touch-action: none;
+    opacity: 0;
+    transition: opacity 1.6s ease;
+}
+
+.mundo3d.visivel { opacity: 1; }
+
+/* véu escuro no centro para o menu continuar legível sobre a cena */
+.tela:not(.explorando)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 55% 70% at 50% 50%, rgba(8, 6, 5, 0.55), rgba(8, 6, 5, 0) 75%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0.45));
+}
+
+.carregando-3d {
+    position: fixed;
+    z-index: 2;
+    right: 16px;
+    bottom: 34px;
+    display: grid;
+    gap: 6px;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--texto-suave);
+    pointer-events: none;
+}
+
+.carregando-3d .barra {
+    width: 180px;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.carregando-3d .barra div {
+    height: 100%;
+    background: var(--ouro, #c9a45c);
+    transition: width 0.3s ease;
+}
+
+.rodape.oculto { display: none; }
+
+/* ---------- HUD do modo Explorar ---------- */
+
+.tela.explorando { pointer-events: none; }
+
+.hud > * { pointer-events: auto; }
+
+.hud-voltar {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+}
+
+.hud-dica {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 6px 14px;
+    font-size: 0.78rem;
+    color: rgba(236, 230, 218, 0.8);
+    background: rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+    pointer-events: none !important;
+}
+
+.joystick {
+    position: fixed;
+    left: 28px;
+    bottom: 32px;
+    width: 130px;
+    height: 130px;
+    border-radius: 50%;
+    border: 2px solid rgba(201, 164, 92, 0.55);
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.45));
+    touch-action: none;
+    display: none;
+}
+
+.joystick .pino {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 54px;
+    height: 54px;
+    margin: -27px 0 0 -27px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #5a5650, #23211e);
+    border: 2px solid rgba(201, 164, 92, 0.8);
+}
+
+.botao-pulo {
+    position: fixed;
+    right: 28px;
+    bottom: 44px;
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    border: 2px solid rgba(201, 164, 92, 0.8);
+    background: radial-gradient(circle at 35% 30%, #4a4640, #1b1a18);
+    color: #ece6da;
+    font-family: var(--titulo);
+    font-size: 0.8rem;
+    touch-action: none;
+    display: none;
+}
+
+.hud-dica.toque { display: none; }
+
+@media (pointer: coarse) {
+    .joystick, .botao-pulo { display: block; }
+    .hud-dica.teclado { display: none; }
+    .hud-dica.toque { display: block; top: 68px; bottom: auto; }
+}

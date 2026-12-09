@@ -34,6 +34,12 @@ public class ConfiguracoesTests
     }
 
     [Fact]
+    public void Cenario_3D_vem_ligado_por_padrao()
+    {
+        Assert.True(Configuracoes.Padrao.Cenario3D);
+    }
+
+    [Fact]
     public void So_o_modo_Defesa_esta_disponivel_por_enquanto()
     {
         Assert.Equal([ModoDeJogoId.Defesa], ModoDeJogo.Todos.Where(m => m.Disponivel).Select(m => m.Id));

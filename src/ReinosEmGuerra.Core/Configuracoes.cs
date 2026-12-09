@@ -20,5 +20,8 @@ public sealed record Configuracoes
     /// <summary>Efeitos de fundo animados (brasas). Pode ser desligado em celulares mais fracos.</summary>
     public bool AnimacoesDeFundo { get; init; } = true;
 
+    /// <summary>Cenário 3D realista atrás do menu. Desligado, o menu usa a ilustração leve (bom para celular fraco).</summary>
+    public bool Cenario3D { get; init; } = true;
+
     public static Configuracoes Padrao { get; } = new();
 }
