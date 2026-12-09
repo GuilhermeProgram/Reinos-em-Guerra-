@@ -1,0 +1,17 @@
+<button type="button"
+        class="cartao @(Selecionado ? "selecionado" : "")"
+        aria-pressed="@Selecionado.ToString().ToLowerInvariant()"
+        disabled="@(!Selecionavel)"
+        @onclick="AoEscolher">
+    <span class="reino">@Imperador.Reino</span>
+    <span class="nome">@Imperador.Nome</span>
+    <span class="bonus">@Imperador.Bonus</span>
+    <span class="poder"><strong>@Imperador.Poder:</strong> @Imperador.DescricaoPoder</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public Imperador Imperador { get; set; } = default!;
+    [Parameter] public bool Selecionado { get; set; }
+    [Parameter] public bool Selecionavel { get; set; } = true;
+    [Parameter] public EventCallback AoEscolher { get; set; }
+}

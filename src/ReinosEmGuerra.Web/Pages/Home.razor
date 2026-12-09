@@ -1,56 +1,218 @@
 @page "/"
+@using System.Text.Json
+@inject IJSRuntime JS
 
 <PageTitle>Reinos em Guerra</PageTitle>
 
-<main class="menu">
-    <header class="titulo">
-        <h1><img class="logo" src="img/logo.svg" alt="Reinos em Guerra" width="1046" height="340" /></h1>
-        <p class="sobretitulo">Defenda o seu reino através das eras</p>
-    </header>
+<FundoEras Animado="_config.AnimacoesDeFundo" />
 
-    <section aria-labelledby="escolha">
-        <h2 id="escolha">Escolha o seu imperador</h2>
-
-        <div class="imperadores">
-            @foreach (var imperador in Imperador.Todos)
-            {
-                var selecionado = imperador.Id == _escolhido;
-                <button type="button"
-                        class="cartao @(selecionado ? "selecionado" : "")"
-                        aria-pressed="@selecionado"
-                        @onclick="() => Escolher(imperador.Id)">
-                    <span class="reino">@imperador.Reino</span>
-                    <span class="nome">@imperador.Nome</span>
-                    <span class="bonus">@imperador.Bonus</span>
-                    <span class="poder"><strong>@imperador.Poder:</strong> @imperador.DescricaoPoder</span>
-                </button>
-            }
-        </div>
-    </section>
-
-    <button type="button" class="jogar" disabled="@(_escolhido is null)" @onclick="Jogar">
-        @(_escolhido is null ? "Escolha um imperador" : $"Jogar com {Imperador.Obter(_escolhido.Value).Nome}")
-    </button>
-
-    @if (_aviso is not null)
+<main class="tela">
+    @switch (_tela)
     {
-        <p class="aviso" role="status">@_aviso</p>
-    }
+        case Tela.Menu:
+            <div class="menu-principal">
+                <p class="sobrelogo">Do passado ao futuro</p>
+                <h1><img class="logo" src="img/logo.svg" alt="Reinos em Guerra" width="1046" height="340" /></h1>
 
-    <footer>Feito em C# com Blazor WebAssembly</footer>
+                <nav class="menu-lista" aria-label="Menu principal">
+                    @foreach (var item in _itens)
+                    {
+                        <div class="menu-linha">
+                            <button type="button"
+                                    class="menu-item @(item == _emFoco ? "em-foco" : "")"
+                                    @onclick="() => Abrir(item.Destino)"
+                                    @onmouseenter="() => _emFoco = item"
+                                    @onfocus="() => _emFoco = item">
+                                @item.Texto
+                            </button>
+                            @if (item == _emFoco)
+                            {
+                                <span class="dica" role="tooltip">@item.Descricao</span>
+                            }
+                        </div>
+                    }
+                </nav>
+                <p class="dica-celular" aria-live="polite">@_emFoco?.Descricao</p>
+            </div>
+            break;
+
+        case Tela.Jogar:
+            <Painel Titulo="Escolha o seu imperador" AoVoltar="VoltarAoMenu">
+                <div class="imperadores">
+                    @foreach (var imperador in Imperador.Todos)
+                    {
+                        <CartaoImperador Imperador="imperador"
+                                         Selecionado="imperador.Id == _escolhido"
+                                         AoEscolher="() => _escolhido = imperador.Id" />
+                    }
+                </div>
+                <button type="button" class="botao-principal" disabled="@(_escolhido is null)" @onclick="ComecarPartida">
+                    @(_escolhido is null ? "Escolha um imperador" : $"Defender o reino com {Imperador.Obter(_escolhido.Value).Nome}")
+                </button>
+                @if (_aviso is not null)
+                {
+                    <p class="aviso" role="status">@_aviso</p>
+                }
+            </Painel>
+            break;
+
+        case Tela.Modos:
+            <Painel Titulo="Modos de jogo" AoVoltar="VoltarAoMenu">
+                <div class="modos">
+                    @foreach (var modo in ModoDeJogo.Todos)
+                    {
+                        <article class="modo @(modo.Disponivel ? "" : "bloqueado")">
+                            <h3>@modo.Nome</h3>
+                            <span class="selo">@(modo.Disponivel ? "Disponível" : "Em breve")</span>
+                            <p>@modo.Descricao</p>
+                            @if (modo.Disponivel)
+                            {
+                                <button type="button" class="botao-principal" @onclick="() => Abrir(Tela.Jogar)">Jogar @modo.Nome</button>
+                            }
+                        </article>
+                    }
+                </div>
+            </Painel>
+            break;
+
+        case Tela.Imperadores:
+            <Painel Titulo="Imperadores" AoVoltar="VoltarAoMenu">
+                <div class="imperadores">
+                    @foreach (var imperador in Imperador.Todos)
+                    {
+                        <CartaoImperador Imperador="imperador" Selecionavel="false" />
+                    }
+                </div>
+            </Painel>
+            break;
+
+        case Tela.Opcoes:
+            <Painel Titulo="Opções do jogo" AoVoltar="VoltarAoMenu">
+                <div class="opcoes">
+                    <label>
+                        <span>Música <output>@_config.VolumeMusica%</output></span>
+                        <input type="range" min="0" max="100" value="@_config.VolumeMusica"
+                               @oninput="e => Alterar(_config with { VolumeMusica = Num(e) })" />
+                    </label>
+                    <label>
+                        <span>Efeitos sonoros <output>@_config.VolumeEfeitos%</output></span>
+                        <input type="range" min="0" max="100" value="@_config.VolumeEfeitos"
+                               @oninput="e => Alterar(_config with { VolumeEfeitos = Num(e) })" />
+                    </label>
+                    <fieldset>
+                        <legend>Velocidade inicial</legend>
+                        <div class="segmentado">
+                            <button type="button" aria-pressed="@((_config.Velocidade == 1).ToString().ToLowerInvariant())" @onclick="() => Alterar(_config with { Velocidade = 1 })">1x</button>
+                            <button type="button" aria-pressed="@((_config.Velocidade == 2).ToString().ToLowerInvariant())" @onclick="() => Alterar(_config with { Velocidade = 2 })">2x</button>
+                        </div>
+                    </fieldset>
+                    <label class="alternar">
+                        <input type="checkbox" checked="@_config.MostrarDicas"
+                               @onchange="e => Alterar(_config with { MostrarDicas = (bool)e.Value! })" />
+                        <span>Mostrar dicas durante a partida</span>
+                    </label>
+                    <label class="alternar">
+                        <input type="checkbox" checked="@_config.AnimacoesDeFundo"
+                               @onchange="e => Alterar(_config with { AnimacoesDeFundo = (bool)e.Value! })" />
+                        <span>Brasas animadas no menu</span>
+                    </label>
+                    <p class="nota">As opções ficam salvas neste aparelho.</p>
+                </div>
+            </Painel>
+            break;
+
+        case Tela.Sobre:
+            <Painel Titulo="Sobre o jogo" AoVoltar="VoltarAoMenu">
+                <div class="texto">
+                    <p><strong>Reinos em Guerra</strong> é um jogo de defesa e estratégia em que o seu reino atravessa as eras: da pedra do passado, pela forja do presente, até a tecnologia do futuro.</p>
+                    <p>Escolha um imperador da história, construa defesas, cuide da economia e faça o reino evoluir para sobreviver às ondas de invasores.</p>
+                    <h3>Como foi feito</h3>
+                    <ul>
+                        <li>Regras do jogo em <strong>C#</strong> (.NET 10), separadas da interface e cobertas por testes automáticos (xUnit)</li>
+                        <li>Interface em <strong>Blazor WebAssembly</strong>: o C# roda direto no navegador</li>
+                        <li>Instalável no celular como aplicativo (PWA)</li>
+                        <li>Publicação automática com GitHub Actions e GitHub Pages</li>
+                    </ul>
+                    <p><a href="https://github.com/GuilhermeProgram/Reinos-em-Guerra-" target="_blank" rel="noopener">Ver o código no GitHub</a></p>
+                </div>
+            </Painel>
+            break;
+
+        case Tela.Creditos:
+            <Painel Titulo="Créditos" AoVoltar="VoltarAoMenu">
+                <dl class="creditos">
+                    <dt>Criação, direção e design</dt>
+                    <dd>Guilherme Rodrigues Leite</dd>
+                    <dt>Desenvolvimento</dt>
+                    <dd>Guilherme Rodrigues Leite, com apoio do Claude (Anthropic)</dd>
+                    <dt>Fonte</dt>
+                    <dd>Cinzel, de Natanael Gama (SIL Open Font License)</dd>
+                </dl>
+            </Painel>
+            break;
+    }
 </main>
 
+<footer class="rodape">
+    <span>v0.1</span>
+    <a href="https://github.com/GuilhermeProgram/Reinos-em-Guerra-" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
 @code {
+    private enum Tela { Menu, Jogar, Modos, Imperadores, Opcoes, Sobre, Creditos }
+
+    private sealed record ItemMenu(string Texto, string Descricao, Tela Destino);
+
+    private static readonly ItemMenu[] _itens =
+    [
+        new("Jogar", "Escolha o seu imperador e defenda o reino.", Tela.Jogar),
+        new("Modos de jogo", "Defesa, já disponível, e Império, que chega em breve.", Tela.Modos),
+        new("Imperadores", "Conheça os líderes, seus bônus e poderes especiais.", Tela.Imperadores),
+        new("Opções do jogo", "Volume, velocidade, dicas e efeitos visuais.", Tela.Opcoes),
+        new("Sobre o jogo", "O projeto, as tecnologias e o código no GitHub.", Tela.Sobre),
+        new("Créditos", "Quem fez o jogo.", Tela.Creditos),
+    ];
+
+    private Tela _tela = Tela.Menu;
+    private ItemMenu? _emFoco = _itens[0];
     private ImperadorId? _escolhido;
     private string? _aviso;
+    private Configuracoes _config = Configuracoes.Padrao;
+    private IJSObjectReference? _preferencias;
 
-    private void Escolher(ImperadorId id)
+    protected override async Task OnInitializedAsync()
     {
-        _escolhido = id;
+        _preferencias = await JS.InvokeAsync<IJSObjectReference>("import", "./js/preferencias.js");
+        var json = await _preferencias.InvokeAsync<string?>("carregar");
+        if (string.IsNullOrEmpty(json)) return;
+        try
+        {
+            _config = JsonSerializer.Deserialize<Configuracoes>(json) ?? Configuracoes.Padrao;
+        }
+        catch (JsonException)
+        {
+            _config = Configuracoes.Padrao; // dado antigo ou corrompido: volta ao padrão
+        }
+    }
+
+    private void Abrir(Tela tela)
+    {
+        _tela = tela;
         _aviso = null;
     }
 
-    private void Jogar()
+    private void VoltarAoMenu() => _tela = Tela.Menu;
+
+    private async Task Alterar(Configuracoes nova)
+    {
+        _config = nova;
+        if (_preferencias is not null)
+            await _preferencias.InvokeVoidAsync("salvar", JsonSerializer.Serialize(_config));
+    }
+
+    private static int Num(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var n) ? n : 0;
+
+    private void ComecarPartida()
     {
         // A partida em si chega na etapa 2 (núcleo jogável).
         _aviso = "A batalha está sendo construída. Volte na próxima etapa!";

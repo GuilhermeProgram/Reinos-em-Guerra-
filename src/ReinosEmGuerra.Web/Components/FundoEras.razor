@@ -1,0 +1,47 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="fundo" aria-hidden="true">
+    <picture>
+        <source media="(orientation: portrait)" srcset="img/fundo-eras-retrato.svg" />
+        <img src="img/fundo-eras.svg" alt="" />
+    </picture>
+    <canvas id="brasas"></canvas>
+    <div class="rotulos-eras">
+        <span>Passado</span><span>Presente</span><span>Futuro</span>
+    </div>
+</div>
+
+@code {
+    /// <summary>Liga ou desliga as brasas animadas (configuração do jogador).</summary>
+    [Parameter] public bool Animado { get; set; } = true;
+
+    private IJSObjectReference? _modulo;
+    private bool _rodando;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        _modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/brasas.js");
+        if (Animado && !_rodando)
+        {
+            await _modulo.InvokeVoidAsync("iniciar", "brasas");
+            _rodando = true;
+        }
+        else if (!Animado && _rodando)
+        {
+            await _modulo.InvokeVoidAsync("parar");
+            _rodando = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_modulo is null) return;
+        try
+        {
+            await _modulo.InvokeVoidAsync("parar");
+            await _modulo.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

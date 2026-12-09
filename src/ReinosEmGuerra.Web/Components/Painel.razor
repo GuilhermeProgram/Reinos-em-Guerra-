@@ -1,0 +1,15 @@
+<section class="painel" aria-labelledby="titulo-painel">
+    <header class="painel-topo">
+        <button type="button" class="voltar" @onclick="AoVoltar">‹ Voltar</button>
+        <h2 id="titulo-painel">@Titulo</h2>
+    </header>
+    <div class="painel-corpo">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback AoVoltar { get; set; }
+}
