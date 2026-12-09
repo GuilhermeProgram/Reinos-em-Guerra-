@@ -1,107 +1,110 @@
+"""Logo com letras agressivas e desgastadas. Uso: gen3.py <fonte.ttf> <saida.svg> <preview.svg> [wght]"""
 import math, random, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 
-def text_path(font, text, size, tracking=0.0):
+fonte, saida, previa = sys.argv[1], sys.argv[2], sys.argv[3]
+font = TTFont(fonte)
+if len(sys.argv) > 4:
+    from fontTools.varLib.instancer import instantiateVariableFont
+    font = instantiateVariableFont(font, {"wght": float(sys.argv[4])})
+
+rnd = random.Random(42)
+
+def text_path(text, size, tracking=0.0, jitter=True):
+    """Texto como path; cada letra ganha uma leve rotação e desnível, como se tivesse levado pancada."""
     gs = font.getGlyphSet(); cmap = font.getBestCmap()
     s = size / font["head"].unitsPerEm
     pen = SVGPathPen(gs); bp = BoundsPen(gs)
     x = 0.0
     for ch in text:
+        if ch == " ":
+            x += size * 0.28; continue
         g = cmap[ord(ch)]
-        gs[g].draw(TransformPen(pen, (s, 0, 0, -s, x, 0)))
-        gs[g].draw(TransformPen(bp, (s, 0, 0, -s, x, 0)))
-        x += font["hmtx"][g][0] * s + tracking * size
-    return pen.getCommands(), bp.bounds  # (xmin, ymin, xmax, ymax)
+        adv = font["hmtx"][g][0] * s
+        ang = math.radians(rnd.uniform(-4, 4)) if jitter else 0
+        dy = rnd.uniform(-size * 0.03, size * 0.03) if jitter else 0
+        cx, cy = x + adv / 2, -size * 0.35
+        c, sn = math.cos(ang), math.sin(ang)
+        # escala, depois rotação em torno do centro da letra
+        a, b, cc, d = s * c, s * sn, s * sn, -s * c
+        e = x * c - (0) * sn + cx - cx * c + cy * sn
+        f = x * sn + cx * -sn + cy - cy * c + dy
+        m = (s * c, s * sn, s * sn, -s * c, x * c + cx * (1 - c) + cy * sn, x * sn - cx * sn + cy * (1 - c) + dy)
+        gs[g].draw(TransformPen(pen, m))
+        gs[g].draw(TransformPen(bp, m))
+        x += adv + tracking * size
+    return pen.getCommands(), bp.bounds
 
-fraktur = TTFont("/tmp/fonts/UnifrakturMaguntia-Book.ttf")
-H = 440
-
-reinos, rb = text_path(fraktur, "Reinos", 150)
-guerra, gb = text_path(fraktur, "Guerra", 150)
-em, eb = text_path(fraktur, "em", 60)
-
-gap = 12
-rw, ew, gw = rb[2]-rb[0], eb[2]-eb[0], gb[2]-gb[0]
-total = rw + gap + ew + gap + gw
-W = int(total + 2 * 90)
+l1, b1 = text_path("REINOS", 190, tracking=0.02)
+l2, b2 = text_path("EM GUERRA", 92, tracking=0.12)
+w1, w2 = b1[2] - b1[0], b2[2] - b2[0]
+W = int(max(w1, w2) + 120)
 CX = W / 2
-x0 = CX - total / 2
-base = 262
-xr = x0 - rb[0]
-xe = x0 + rw + gap - eb[0]
-EM_UP = 30
-xg = x0 + rw + gap + ew + gap - gb[0]
+y1 = 40 - b1[1]                 # topo da linha 1 em y=40
+y2 = y1 + b1[3] + 28 - b2[1]    # linha 2 logo abaixo
+H = int(y2 + b2[3] + 40)
+x1 = CX - w1 / 2 - b1[0]
+x2 = CX - w2 / 2 - b2[0]
 
-# Pergaminho com bordas rasgadas (pontos com ruído, semente fixa para ser sempre igual)
-rnd = random.Random(7)
-def torn(x1, y1, x2, y2, step=9, amp=3.5):
-    pts = []
-    def edge(ax, ay, bx, by, nx, ny):
-        n = max(2, int(math.hypot(bx-ax, by-ay) / step))
-        for i in range(n):
-            t = i / n
-            j = rnd.uniform(-amp, amp) + (rnd.random() < 0.06) * rnd.uniform(-amp*4, 0)
-            pts.append((ax + (bx-ax)*t + nx*j, ay + (by-ay)*t + ny*j))
-    edge(x1, y1, x2, y1 + 10, 0, 1)
-    edge(x2, y1 + 10, x2 - 8, y2, 1, 0)
-    edge(x2 - 8, y2, x1 + 6, y2 - 6, 0, 1)
-    edge(x1 + 6, y2 - 6, x1, y1, 1, 0)
-    return "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pts) + " Z"
+def cracks(n, x0, y0, w, h, seed):
+    r = random.Random(seed)
+    out = []
+    for _ in range(n):
+        x = r.uniform(x0, x0 + w); y = r.uniform(y0, y0 + h)
+        ang = r.uniform(-1.2, 1.2) + (math.pi / 2 if r.random() < 0.5 else 0)
+        pts = [(x, y)]
+        for _ in range(r.randint(4, 8)):
+            ang += r.uniform(-0.7, 0.7)
+            step = r.uniform(10, 26)
+            x += math.cos(ang) * step; y += math.sin(ang) * step
+            pts.append((x, y))
+        wdt = r.uniform(1.5, 4)
+        out.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" fill="none" stroke="#000" stroke-width="{wdt:.1f}" stroke-linecap="round" stroke-linejoin="round"/>')
+    return "".join(out)
 
-pad = 60
-px1, px2 = x0 - pad, x0 + total + pad
-parchment = torn(px1, 110, px2, 330)
+mask = f'''<mask id="rachaduras" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">
+  <rect width="{W}" height="{H}" fill="#fff"/>
+  {cracks(16, 60, 20, W - 120, H - 40, 5)}
+</mask>'''
 
-defs = f'''
-<defs>
-  <linearGradient id="papel" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#efdcae"/><stop offset="0.5" stop-color="#e2c68a"/><stop offset="1" stop-color="#cfa865"/>
+defs = f'''<defs>
+  <linearGradient id="ferro" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4ede0"/><stop offset="0.48" stop-color="#cfc4b0"/>
+    <stop offset="0.52" stop-color="#9c907c"/><stop offset="1" stop-color="#5e5446"/>
   </linearGradient>
-  <filter id="textura" x="0" y="0" width="100%" height="100%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="4" seed="3" result="ruido"/>
-    <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.08  0 0 0 0.55 -0.12" result="manchas"/>
-    <feComposite in="manchas" in2="SourceGraphic" operator="in" result="manchasDentro"/>
-    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="manchasDentro"/></feMerge>
+  <linearGradient id="sangue" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e0412f"/><stop offset="1" stop-color="#7a120c"/>
+  </linearGradient>
+  <filter id="destruir" x="-5%" y="-10%" width="110%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="8" result="ruido"/>
+    <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -14 4.6" result="buracos"/>
+    <feComposite in="SourceGraphic" in2="buracos" operator="out" result="furado"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="3" result="borda"/>
+    <feDisplacementMap in="furado" in2="borda" scale="7" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
-  <filter id="queimado" x="-5%" y="-10%" width="110%" height="120%">
-    <feGaussianBlur stdDeviation="10"/>
+  <filter id="sombra" x="-10%" y="-10%" width="120%" height="130%">
+    <feGaussianBlur stdDeviation="5"/>
   </filter>
-  <filter id="tinta" x="-5%" y="-10%" width="110%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11" result="grao"/>
-    <feDisplacementMap in="SourceGraphic" in2="grao" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-  <filter id="sombra" x="-10%" y="-20%" width="120%" height="150%">
-    <feGaussianBlur stdDeviation="8"/>
-  </filter>
-  <clipPath id="cortePapel"><path d="{parchment}"/></clipPath>
+  {mask}
 </defs>'''
 
-paper = f'''
-<path d="{parchment}" fill="#000" opacity="0.6" transform="translate(6 12)" filter="url(#sombra)"/>
-<g clip-path="url(#cortePapel)">
-  <path d="{parchment}" fill="url(#papel)" filter="url(#textura)"/>
-  <path d="{parchment}" fill="none" stroke="#5b3412" stroke-width="30" opacity="0.8" filter="url(#queimado)"/>
-  <path d="M {px1+40} 160 C {CX-200} 140 {CX+150} 165 {px2-60} 148" stroke="#8a6332" stroke-width="1.2" fill="none" opacity="0.35"/>
-  <path d="M {px1+80} 300 C {CX-120} 352 {CX+220} 338 {px2-90} 350" stroke="#8a6332" stroke-width="1.2" fill="none" opacity="0.3"/>
-</g>
-<path d="{parchment}" fill="none" stroke="#3b220b" stroke-width="2.5"/>'''
-
-def word(d, x, y):
-    return (f'<g transform="translate({x:.1f} {y})" filter="url(#tinta)">'
-            f'<path d="{d}" fill="none" stroke="#2b0805" stroke-width="2.5" stroke-linejoin="round" opacity="0.85"/>'
-            f'<path d="{d}" fill="#6a130d"/>'
-            f'<path d="{d}" fill="#9a2418" transform="translate(-1 -1.5)" opacity="0.35"/>'
+def linha(d, x, y, fill):
+    return (f'<g transform="translate({x:.1f} {y:.1f})">'
+            f'<path d="{d}" fill="#000" opacity="0.7" transform="translate(5 8)" filter="url(#sombra)"/>'
+            f'<path d="{d}" fill="none" stroke="#0b0806" stroke-width="10" stroke-linejoin="miter"/>'
+            f'<path d="{d}" fill="{fill}"/>'
             f'</g>')
 
-ink = word(reinos, xr, base) + word(em, xe, base - EM_UP) + word(guerra, xg, base)
+corpo = (f'<g mask="url(#rachaduras)"><g filter="url(#destruir)">'
+         f'{linha(l1, x1, y1, "url(#ferro)")}{linha(l2, x2, y2, "url(#sangue)")}'
+         f'</g></g>')
 
 def svg(bg=""):
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 75 {W} 290" width="{W}" height="290" role="img" aria-label="Reinos em Guerra">
-<title>Reinos em Guerra</title>{defs}{bg}<g transform="rotate(-1.2 {CX} 220)">{paper}{ink}</g></svg>'''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
+            f'role="img" aria-label="Reinos em Guerra"><title>Reinos em Guerra</title>{defs}{bg}{corpo}</svg>')
 
-bg = f'<rect y="75" width="{W}" height="290" fill="#12172a"/>'
-open(sys.argv[1], "w").write(svg())
-open(sys.argv[2], "w").write(svg(bg))
+open(saida, "w").write(svg())
+open(previa, "w").write(svg(f'<rect width="{W}" height="{H}" fill="#12131a"/>'))
