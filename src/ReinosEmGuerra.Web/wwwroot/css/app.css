@@ -30,22 +30,24 @@ html, body {
 .titulo { text-align: center; }
 
 .sobretitulo {
-    margin: 0 0 4px;
+    margin: 8px 0 0;
     color: var(--texto-suave);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     font-size: 0.8rem;
 }
 
-h1 {
-    margin: 0;
-    font-size: clamp(2.4rem, 9vw, 4rem);
-    font-weight: 900;
-    color: var(--ouro);
-    text-shadow: 0 3px 0 #6b4c12;
+h1 { margin: 0; line-height: 0; }
+
+.logo {
+    display: block;
+    width: min(560px, 92vw);
+    height: auto;
+    margin: 0 auto;
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
 }
 
-h1 span { color: var(--texto); font-weight: 400; }
+.carregando .logo { width: min(420px, 80vw); }
 
 h2 {
     font-size: 1.1rem;
