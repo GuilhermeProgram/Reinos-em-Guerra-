@@ -41,10 +41,10 @@ h1 { margin: 0; line-height: 0; }
 
 .logo {
     display: block;
-    width: min(560px, 92vw);
+    width: min(640px, 94vw);
     height: auto;
     margin: 0 auto;
-    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
 }
 
 .carregando .logo { width: min(420px, 80vw); }

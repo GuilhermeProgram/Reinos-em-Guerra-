@@ -4,8 +4,7 @@
 
 Fontes usadas (licença SIL Open Font License), baixadas de [google/fonts](https://github.com/google/fonts):
 
-- Cinzel Decorative Black: "REINOS"
-- Cinzel (peso 800): "EM GUERRA"
+- UnifrakturMaguntia: letra gótica do título, pintada como tinta sobre pergaminho rasgado
 
 ```bash
 pip install fonttools
