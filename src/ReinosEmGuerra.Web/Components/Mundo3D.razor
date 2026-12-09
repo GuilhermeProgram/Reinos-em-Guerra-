@@ -33,6 +33,11 @@
 
     [Parameter] public bool AnimacoesDeFundo { get; set; } = true;
 
+    /// <summary>Pausa o desenho (outra tela 3D está aberta por cima).</summary>
+    [Parameter] public bool Pausado { get; set; }
+
+    private bool _pausaAplicada;
+
     /// <summary>Avisa a página quando o 3D fica pronto ou falha (para esconder o botão Explorar, por exemplo).</summary>
     [Parameter] public EventCallback<bool> AoMudarDisponibilidade { get; set; }
 
@@ -46,7 +51,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Ativo && _estado == Estado.Parado)
+        if (Ativo && !Pausado && _estado == Estado.Parado) // com o mapa aberto, espera para não disputar o celular
         {
             _estado = Estado.Carregando;
             StateHasChanged(); // desenha o canvas antes de iniciar o motor
@@ -63,6 +68,11 @@
         {
             await Desligar();
             return;
+        }
+        if (_modulo is not null && Pausado != _pausaAplicada)
+        {
+            _pausaAplicada = Pausado;
+            await _modulo.InvokeVoidAsync("pausar", Pausado);
         }
         if (_estado == Estado.Pronto && _modulo is not null && Modo != _modoAplicado)
         {

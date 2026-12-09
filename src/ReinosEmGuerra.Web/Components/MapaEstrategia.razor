@@ -1,0 +1,127 @@
+@using ReinosEmGuerra.Core.Mapa
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Mapa de estratégia em hexágonos: o C# gera o mundo (GeradorDeMapa) e o JavaScript só desenha. *@
+
+<canvas id="mapa3d" class="mapa3d" tabindex="-1" aria-label="Mapa de estratégia"></canvas>
+
+<div class="hud mapa-hud">
+    <button type="button" class="voltar hud-voltar" @onclick="AoVoltar">‹ Menu</button>
+
+    <div class="mapa-topo">
+        <span class="mapa-titulo">Mapa do reino</span>
+        <button type="button" class="voltar" @onclick="NovoMapa" disabled="@(!_pronto)">Novo mapa</button>
+    </div>
+
+    @if (!_pronto && !_falhou)
+    {
+        <div class="carregando-3d" role="status">
+            <span>Preparando o mapa</span>
+            <div class="barra"><div style="width:@(_progresso)%"></div></div>
+        </div>
+    }
+    @if (_falhou)
+    {
+        <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D.</p>
+    }
+
+    @if (_selecionada is { } c)
+    {
+        <aside class="mapa-info" aria-live="polite">
+            <h3>@NomeDoTerreno(c.Terreno)</h3>
+            <p>@(c.Dono is int d ? _mapa.Reinos[d].Nome : "Terra sem dono")</p>
+            @if (_mapa.Reinos.FirstOrDefault(r => r.Capital == c.Posicao) is { } capital)
+            {
+                <p class="destaque">Capital de @capital.Nome</p>
+            }
+            <dl>
+                <dt>Movimento</dt><dd>@(c.Terreno.EhTerra() ? $"custa {c.Terreno.CustoDeMovimento()}" : "só por barco")</dd>
+                <dt>Construir</dt><dd>@(c.Terreno.PodeConstruir() ? "pode" : "não pode")</dd>
+            </dl>
+        </aside>
+    }
+    else
+    {
+        <p class="hud-dica teclado">Arraste para mover · roda do mouse para zoom · botão direito gira · clique num hexágono</p>
+        <p class="hud-dica toque">Arraste para mover · pinça para zoom · toque num hexágono</p>
+    }
+
+    <ul class="mapa-legenda">
+        @foreach (var r in _mapa.Reinos)
+        {
+            <li><i style="background:@r.Cor"></i>@r.Nome</li>
+        }
+    </ul>
+</div>
+
+@code {
+    [Parameter] public EventCallback AoVoltar { get; set; }
+
+    private MapaDoMundo _mapa = GeradorDeMapa.Gerar(2026);
+    private Celula? _selecionada;
+    private bool _pronto, _falhou;
+    private int _progresso;
+    private IJSObjectReference? _modulo;
+    private DotNetObjectReference<MapaEstrategia>? _ref;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa3d.js");
+        _ref = DotNetObjectReference.Create(this);
+        await _modulo.InvokeAsync<bool>("iniciar", "mapa3d", _ref, ParaDesenho(_mapa));
+    }
+
+    private async Task NovoMapa()
+    {
+        _mapa = GeradorDeMapa.Gerar(Random.Shared.Next(1, 100_000));
+        _selecionada = null;
+        if (_modulo is not null) await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(_mapa));
+    }
+
+    /// <summary>Só o que o desenho precisa, num formato simples para o JavaScript.</summary>
+    private static object ParaDesenho(MapaDoMundo mapa) => new
+    {
+        celulas = mapa.Celulas.Select(c => new { q = c.Posicao.Q, r = c.Posicao.R, terreno = c.Terreno.ToString(), dono = c.Dono ?? -1 }),
+        reinos = mapa.Reinos.Select(r => new { id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R }),
+    };
+
+    [JSInvokable]
+    public void EventoMapa(string evento, string valor)
+    {
+        switch (evento)
+        {
+            case "progresso": _progresso = int.TryParse(valor, out var p) ? p : 0; break;
+            case "carregado": _pronto = true; break;
+            case "erro": _falhou = true; break;
+            case "celula":
+                var partes = valor.Split(',');
+                _selecionada = _mapa.Em(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
+                break;
+        }
+        StateHasChanged();
+    }
+
+    private static string NomeDoTerreno(Terreno t) => t switch
+    {
+        Terreno.Agua => "Mar",
+        Terreno.Campo => "Campo",
+        Terreno.Floresta => "Floresta",
+        Terreno.Colina => "Colina",
+        Terreno.Montanha => "Montanha",
+        _ => t.ToString(),
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_modulo is null) return;
+        try
+        {
+            await _modulo.InvokeVoidAsync("parar");
+            await _modulo.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

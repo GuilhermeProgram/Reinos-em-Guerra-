@@ -4,12 +4,13 @@
 
 <PageTitle>Reinos em Guerra</PageTitle>
 
-<Mundo3D Ativo="_config.Cenario3D"
+<Mundo3D Ativo="_config.Cenario3D && _configCarregada"
          Modo="@(_tela == Tela.Explorar ? "jogo" : "menu")"
          AnimacoesDeFundo="_config.AnimacoesDeFundo"
+         Pausado="_tela == Tela.Mapa"
          AoMudarDisponibilidade="v => _mundoPronto = v" />
 
-<main class="tela @(_tela == Tela.Explorar ? "explorando" : "")">
+<main class="tela @(_tela is Tela.Explorar or Tela.Mapa ? "explorando" : "")">
     @switch (_tela)
     {
         case Tela.Menu:
@@ -37,6 +38,10 @@
                 </nav>
                 <p class="dica-celular" aria-live="polite">@_emFoco?.Descricao</p>
             </div>
+            break;
+
+        case Tela.Mapa:
+            <MapaEstrategia AoVoltar="VoltarAoMenu" />
             break;
 
         case Tela.Explorar:
@@ -177,19 +182,20 @@
     }
 </main>
 
-<footer class="rodape @(_tela == Tela.Explorar ? "oculto" : "")">
+<footer class="rodape @(_tela is Tela.Explorar or Tela.Mapa ? "oculto" : "")">
     <span>v0.1</span>
     <a href="https://github.com/GuilhermeProgram/Reinos-em-Guerra-" target="_blank" rel="noopener">GitHub</a>
 </footer>
 
 @code {
-    private enum Tela { Menu, Explorar, Jogar, Modos, Imperadores, Opcoes, Sobre, Creditos }
+    private enum Tela { Menu, Mapa, Explorar, Jogar, Modos, Imperadores, Opcoes, Sobre, Creditos }
 
     private sealed record ItemMenu(string Texto, string Descricao, Tela Destino);
 
     private static readonly ItemMenu[] _itens =
     [
         new("Jogar", "Escolha o seu imperador e defenda o reino.", Tela.Jogar),
+        new("Mapa de estratégia", "Protótipo: o continente em hexágonos, com os reinos e suas fronteiras.", Tela.Mapa),
         new("Explorar o reino (3D)", "Prova de conceito: ande pelas ruínas em terceira pessoa.", Tela.Explorar),
         new("Modos de jogo", "Defesa, já disponível, e Império, que chega em breve.", Tela.Modos),
         new("Imperadores", "Conheça os líderes, seus bônus e poderes especiais.", Tela.Imperadores),
@@ -200,6 +206,7 @@
 
     private Tela _tela = Tela.Menu;
     private bool _mundoPronto;
+    private bool _configCarregada; // só liga o 3D depois de ler as opções (pode estar desligado)
 
     // "Explorar" só aparece quando o cenário 3D carregou neste aparelho.
     private IEnumerable<ItemMenu> ItensVisiveis =>
@@ -214,14 +221,20 @@
     {
         _preferencias = await JS.InvokeAsync<IJSObjectReference>("import", "./js/preferencias.js");
         var json = await _preferencias.InvokeAsync<string?>("carregar");
-        if (string.IsNullOrEmpty(json)) return;
+        _config = LerConfiguracoes(json);
+        _configCarregada = true;
+    }
+
+    private static Configuracoes LerConfiguracoes(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return Configuracoes.Padrao;
         try
         {
-            _config = JsonSerializer.Deserialize<Configuracoes>(json) ?? Configuracoes.Padrao;
+            return JsonSerializer.Deserialize<Configuracoes>(json) ?? Configuracoes.Padrao;
         }
         catch (JsonException)
         {
-            _config = Configuracoes.Padrao; // dado antigo ou corrompido: volta ao padrão
+            return Configuracoes.Padrao; // dado antigo ou corrompido: volta ao padrão
         }
     }
 

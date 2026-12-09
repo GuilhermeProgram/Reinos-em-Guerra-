@@ -11,6 +11,7 @@ const VEL_ANDAR = 2.2, VEL_CORRER = 5.5, GRAVIDADE = -22, PULO = 7.5;
 let engine, scene, canvas, dotnet;
 let camMenu, camJogo, terreno, sol, sombras, pipeline;
 let heroi, raiz, animCorrer, animPular, animParado;
+let geracao = 0;
 let modo = "menu", carregado = false, celular = false, luzesTocha = [];
 let anguloMenu = 0, velY = 0, noChao = true, pulando = false;
 const teclas = new Set();
@@ -44,16 +45,22 @@ function carregarScript(src) {
 }
 
 // O Babylon.js só é baixado quando o cenário 3D é usado (não pesa para quem desligou).
-async function carregarMotor() {
-    if (globalThis.BABYLON?.SceneLoader?.IsPluginForExtensionAvailable?.(".gltf")) return;
-    if (!globalThis.BABYLON) await carregarScript(base() + "lib/babylon/babylon.js");
-    await carregarScript(base() + "lib/babylon/babylonjs.loaders.min.js");
+// O menu 3D e o mapa podem pedir o motor ao mesmo tempo: uma promessa única evita baixar duas vezes.
+function carregarMotor() {
+    globalThis.__motorBabylon ??= (async () => {
+        if (!globalThis.BABYLON) await carregarScript(base() + "lib/babylon/babylon.js");
+        if (!BABYLON.SceneLoader.IsPluginForExtensionAvailable(".glb"))
+            await carregarScript(base() + "lib/babylon/babylonjs.loaders.min.js");
+    })();
+    return globalThis.__motorBabylon;
 }
 
 export async function iniciar(canvasId, dotnetRef) {
     canvas = document.getElementById(canvasId);
     dotnet = dotnetRef;
+    const minhaVez = ++geracao;
     try { await carregarMotor(); } catch (e) { console.error(e); avisar("erro"); return false; }
+    if (minhaVez !== geracao) return false; // desligaram o cenário enquanto o motor baixava
     if (!BABYLON.Engine.isSupported()) { avisar("semSuporte"); return false; }
     configurarDecodificadores();
 
@@ -97,7 +104,7 @@ export async function iniciar(canvasId, dotnetRef) {
     criarBrasas();
     criarTochas();
 
-    engine.runRenderLoop(() => { atualizar(); scene.render(); });
+    engine.runRenderLoop(quadro);
     addEventListener("resize", redimensionar);
     addEventListener("keydown", teclaDesce);
     addEventListener("keyup", teclaSobe);
@@ -129,6 +136,16 @@ function otimizarAutomaticamente() {
     opcoes.addOptimization(new BABYLON.ShadowsOptimization(2));
     opcoes.addOptimization(new BABYLON.HardwareScalingOptimization(3, celular ? 3 : 2, 0.25));
     BABYLON.SceneOptimizer.OptimizeAsync(scene, opcoes);
+}
+
+function quadro() { atualizar(); scene.render(); }
+
+let pausado = false;
+/** Para de desenhar (ex.: enquanto o mapa de estratégia está aberto) sem perder nada carregado. */
+export function pausar(sim) {
+    if (!engine || sim === pausado) return;
+    pausado = sim;
+    if (sim) engine.stopRenderLoop(quadro); else engine.runRenderLoop(quadro);
 }
 
 function avisar(evento, valor) {
@@ -424,6 +441,7 @@ function bateuNasRuinas() {
 function redimensionar() { engine?.resize(); }
 
 export function parar() {
+    geracao++;
     removeEventListener("resize", redimensionar);
     removeEventListener("keydown", teclaDesce);
     removeEventListener("keyup", teclaSobe);
