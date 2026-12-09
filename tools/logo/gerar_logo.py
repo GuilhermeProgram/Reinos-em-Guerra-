@@ -1,110 +1,101 @@
-"""Logo com letras agressivas e desgastadas. Uso: gen3.py <fonte.ttf> <saida.svg> <preview.svg> [wght]"""
-import math, random, sys
+"""Logo metalizada estilo título de filme. Uso: gen4.py <paleta> <saida.svg> <preview.svg>"""
+import sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.varLib.instancer import instantiateVariableFont
 
-fonte, saida, previa = sys.argv[1], sys.argv[2], sys.argv[3]
-font = TTFont(fonte)
-if len(sys.argv) > 4:
-    from fontTools.varLib.instancer import instantiateVariableFont
-    font = instantiateVariableFont(font, {"wght": float(sys.argv[4])})
+paleta, saida, previa = sys.argv[1], sys.argv[2], sys.argv[3]
+font = instantiateVariableFont(TTFont("/tmp/fonts/Cinzel[wght].ttf"), {"wght": 900})
 
-rnd = random.Random(42)
-
-def text_path(text, size, tracking=0.0, jitter=True):
-    """Texto como path; cada letra ganha uma leve rotação e desnível, como se tivesse levado pancada."""
+def text_path(text, size, tracking=0.0):
     gs = font.getGlyphSet(); cmap = font.getBestCmap()
     s = size / font["head"].unitsPerEm
     pen = SVGPathPen(gs); bp = BoundsPen(gs)
     x = 0.0
     for ch in text:
         if ch == " ":
-            x += size * 0.28; continue
+            x += size * 0.3; continue
         g = cmap[ord(ch)]
-        adv = font["hmtx"][g][0] * s
-        ang = math.radians(rnd.uniform(-4, 4)) if jitter else 0
-        dy = rnd.uniform(-size * 0.03, size * 0.03) if jitter else 0
-        cx, cy = x + adv / 2, -size * 0.35
-        c, sn = math.cos(ang), math.sin(ang)
-        # escala, depois rotação em torno do centro da letra
-        a, b, cc, d = s * c, s * sn, s * sn, -s * c
-        e = x * c - (0) * sn + cx - cx * c + cy * sn
-        f = x * sn + cx * -sn + cy - cy * c + dy
-        m = (s * c, s * sn, s * sn, -s * c, x * c + cx * (1 - c) + cy * sn, x * sn - cx * sn + cy * (1 - c) + dy)
-        gs[g].draw(TransformPen(pen, m))
-        gs[g].draw(TransformPen(bp, m))
-        x += adv + tracking * size
+        m = (s, 0, 0, -s, x, 0)
+        gs[g].draw(TransformPen(pen, m)); gs[g].draw(TransformPen(bp, m))
+        x += font["hmtx"][g][0] * s + tracking * size
     return pen.getCommands(), bp.bounds
 
-l1, b1 = text_path("REINOS", 190, tracking=0.02)
-l2, b2 = text_path("EM GUERRA", 92, tracking=0.12)
-w1, w2 = b1[2] - b1[0], b2[2] - b2[0]
-W = int(max(w1, w2) + 120)
-CX = W / 2
-y1 = 40 - b1[1]                 # topo da linha 1 em y=40
-y2 = y1 + b1[3] + 28 - b2[1]    # linha 2 logo abaixo
-H = int(y2 + b2[3] + 40)
-x1 = CX - w1 / 2 - b1[0]
-x2 = CX - w2 / 2 - b2[0]
+PALETAS = {
+    # faixas do degradê (de cima para baixo), cor da borda clara, cor da luz
+    "aco":    (["#fbfdff", "#c9d1da", "#8a949f", "#2a3038", "#aab4bf", "#e6ebf0", "#6c7680"], "#ffffff", "#e8f0ff"),
+    "ferro":  (["#d7d9dc", "#9ea3a8", "#5b6066", "#15181b", "#5d6268", "#8d9298", "#3a3e43"], "#e0b252", "#ffe7b0"),
+    "bronze": (["#fff1c9", "#e2b664", "#a8732a", "#3b2208", "#b9853a", "#f0cd82", "#7a4f16"], "#fff3d0", "#fff1d6"),
+}
+faixas, borda, luz = PALETAS[paleta]
+offs = [0, 0.3, 0.46, 0.5, 0.54, 0.72, 1]
 
-def cracks(n, x0, y0, w, h, seed):
-    r = random.Random(seed)
-    out = []
-    for _ in range(n):
-        x = r.uniform(x0, x0 + w); y = r.uniform(y0, y0 + h)
-        ang = r.uniform(-1.2, 1.2) + (math.pi / 2 if r.random() < 0.5 else 0)
-        pts = [(x, y)]
-        for _ in range(r.randint(4, 8)):
-            ang += r.uniform(-0.7, 0.7)
-            step = r.uniform(10, 26)
-            x += math.cos(ang) * step; y += math.sin(ang) * step
-            pts.append((x, y))
-        wdt = r.uniform(1.5, 4)
-        out.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" fill="none" stroke="#000" stroke-width="{wdt:.1f}" stroke-linecap="round" stroke-linejoin="round"/>')
-    return "".join(out)
+l1, b1 = text_path("REINOS", 200, tracking=0.06)
+l2, b2 = text_path("EM GUERRA", 70, tracking=0.42)
+w1, w2 = b1[2]-b1[0], b2[2]-b2[0]
+W = int(max(w1, w2) + 140); CX = W / 2
+y1 = 50 - b1[1]
+y2 = y1 + b1[3] + 46 - b2[1]
+H = int(y2 + b2[3] + 50)
+x1 = CX - w1/2 - b1[0]; x2 = CX - w2/2 - b2[0]
+top1, bot1 = y1 + b1[1], y1 + b1[3]
+top2, bot2 = y2 + b2[1], y2 + b2[3]
 
-mask = f'''<mask id="rachaduras" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">
-  <rect width="{W}" height="{H}" fill="#fff"/>
-  {cracks(16, 60, 20, W - 120, H - 40, 5)}
-</mask>'''
+def grad(gid, y0, y1_):
+    stops = "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip(offs, faixas))
+    return f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="0" y1="{y0:.0f}" x2="0" y2="{y1_:.0f}">{stops}</linearGradient>'
 
 defs = f'''<defs>
-  <linearGradient id="ferro" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#f4ede0"/><stop offset="0.48" stop-color="#cfc4b0"/>
-    <stop offset="0.52" stop-color="#9c907c"/><stop offset="1" stop-color="#5e5446"/>
-  </linearGradient>
-  <linearGradient id="sangue" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#e0412f"/><stop offset="1" stop-color="#7a120c"/>
-  </linearGradient>
-  <filter id="destruir" x="-5%" y="-10%" width="110%" height="120%">
-    <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="8" result="ruido"/>
-    <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -14 4.6" result="buracos"/>
-    <feComposite in="SourceGraphic" in2="buracos" operator="out" result="furado"/>
-    <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="3" result="borda"/>
-    <feDisplacementMap in="furado" in2="borda" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+  {grad("metal1", b1[1], b1[3])}
+  {grad("metal2", b2[1], b2[3])}
+  {grad("metalTraco", top2, bot2)}
+  <filter id="relevo" x="-5%" y="-10%" width="110%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="alt"/>
+    <feSpecularLighting in="alt" surfaceScale="5" specularConstant="1.05" specularExponent="22" lighting-color="{luz}" result="brilho">
+      <feDistantLight azimuth="250" elevation="38"/>
+    </feSpecularLighting>
+    <feComposite in="brilho" in2="SourceAlpha" operator="in" result="brilhoDentro"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.003 0.6" numOctaves="2" seed="4" result="riscos"/>
+    <feColorMatrix in="riscos" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.35 -0.08" result="escovado"/>
+    <feComposite in="escovado" in2="SourceAlpha" operator="in" result="escovadoDentro"/>
+    <feComposite in="SourceGraphic" in2="brilhoDentro" operator="arithmetic" k1="0" k2="1" k3="0.85" k4="0" result="base"/>
+    <feBlend in="escovadoDentro" in2="base" mode="screen"/>
   </filter>
-  <filter id="sombra" x="-10%" y="-10%" width="120%" height="130%">
-    <feGaussianBlur stdDeviation="5"/>
-  </filter>
-  {mask}
+  <filter id="sombra" x="-10%" y="-20%" width="120%" height="150%"><feGaussianBlur stdDeviation="9"/></filter>
+  <radialGradient id="reflexo" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.25" stop-color="{luz}" stop-opacity="0.45"/>
+    <stop offset="1" stop-color="{luz}" stop-opacity="0"/>
+  </radialGradient>
 </defs>'''
 
-def linha(d, x, y, fill):
+def linha(d, x, y, gid, contorno):
     return (f'<g transform="translate({x:.1f} {y:.1f})">'
-            f'<path d="{d}" fill="#000" opacity="0.7" transform="translate(5 8)" filter="url(#sombra)"/>'
-            f'<path d="{d}" fill="none" stroke="#0b0806" stroke-width="10" stroke-linejoin="miter"/>'
-            f'<path d="{d}" fill="{fill}"/>'
+            f'<path d="{d}" fill="#000" opacity="0.75" transform="translate(0 10)" filter="url(#sombra)"/>'
+            f'<path d="{d}" fill="none" stroke="#050607" stroke-width="{contorno+6}" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="{borda}" stroke-width="{contorno}" stroke-linejoin="round" opacity="0.9"/>'
+            f'<path d="{d}" fill="url(#{gid})" filter="url(#relevo)"/>'
             f'</g>')
 
-corpo = (f'<g mask="url(#rachaduras)"><g filter="url(#destruir)">'
-         f'{linha(l1, x1, y1, "url(#ferro)")}{linha(l2, x2, y2, "url(#sangue)")}'
-         f'</g></g>')
+# traços finos dos lados de "EM GUERRA", como nos títulos de cinema
+my = (top2 + bot2) / 2
+tracos = (f'<g stroke="url(#metalTraco)" stroke-width="4" stroke-linecap="round">'
+          f'<line x1="{x2 + b2[0] - 150:.0f}" y1="{my:.0f}" x2="{x2 + b2[0] - 30:.0f}" y2="{my:.0f}"/>'
+          f'<line x1="{x2 + b2[2] + 30:.0f}" y1="{my:.0f}" x2="{x2 + b2[2] + 150:.0f}" y2="{my:.0f}"/></g>')
+
+# reflexo de luz sobre a letra (como lens flare discreto)
+fx, fy = x1 + b1[0] + w1 * 0.74, top1 + 18
+flare = (f'<ellipse cx="{fx:.0f}" cy="{fy:.0f}" rx="90" ry="22" fill="url(#reflexo)"/>'
+         f'<ellipse cx="{fx:.0f}" cy="{fy:.0f}" rx="260" ry="2.5" fill="url(#reflexo)"/>')
+
+corpo = linha(l1, x1, y1, "metal1", 3) + tracos + linha(l2, x2, y2, "metal2", 2) + flare
 
 def svg(bg=""):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
-            f'role="img" aria-label="Reinos em Guerra"><title>Reinos em Guerra</title>{defs}{bg}{corpo}</svg>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
+            f'aria-label="Reinos em Guerra"><title>Reinos em Guerra</title>{defs}{bg}{corpo}</svg>')
 
+fundo = (f'<radialGradient id="fundo" cx="0.5" cy="0.45" r="0.7"><stop offset="0" stop-color="#262b35"/>'
+         f'<stop offset="1" stop-color="#07080b"/></radialGradient><rect width="{W}" height="{H}" fill="url(#fundo)"/>')
 open(saida, "w").write(svg())
-open(previa, "w").write(svg(f'<rect width="{W}" height="{H}" fill="#12131a"/>'))
+open(previa, "w").write(svg(fundo))
