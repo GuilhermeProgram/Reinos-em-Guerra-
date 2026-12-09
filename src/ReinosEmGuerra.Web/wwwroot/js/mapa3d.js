@@ -6,7 +6,7 @@ const RAIO = 1.1547;               // raio do hexágono das peças (ponta para c
 const LARG = 2, PASSO_Z = 1.732;   // distância entre centros: 2 na horizontal, 1,732 entre linhas
 
 let engine, scene, canvas, dotnet, camera, moldes, desenho = [], destaque, mapaAtual;
-let celular = false, observadores = [], geracao = 0;
+let celular = false, observadores = [], geracao = 0, modo = "fundo";
 
 function base() { return document.baseURI.replace(/[^/]*$/, ""); }
 
@@ -83,6 +83,7 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
 
     desenhar(mapa);
     configurarToque();
+    definirModo(modo);
     engine.runRenderLoop(() => scene.render());
     addEventListener("resize", redimensionar);
     avisar("carregado");
@@ -109,9 +110,10 @@ function criarCamera() {
     camera.attachControl(canvas, true);
     scene.activeCamera = camera;
 
-    // não deixa a câmera fugir do mapa; afasta mais quando a tela está em pé
+    // não deixa a câmera fugir do mapa; no menu, gira devagar como num filme
     scene.onBeforeRenderObservable.add(() => {
         if (!mapaAtual) return;
+        if (modo === "fundo") { camera.alpha += engine.getDeltaTime() / 1000 * 0.025; return; }
         const t = camera.target, lim = mapaAtual.limites;
         t.x = BABYLON.Scalar.Clamp(t.x, lim.minX, lim.maxX);
         t.z = BABYLON.Scalar.Clamp(t.z, lim.minZ, lim.maxZ);
@@ -149,6 +151,23 @@ async function carregarMoldes() {
     }
     for (const m of c.meshes) m.setEnabled(false);
     raiz.dispose(false, false);
+
+    // névoa: o que o reino ainda não descobriu vira um bloco escuro, mais alto que o terreno
+    const nevoa = BABYLON.MeshBuilder.CreateCylinder("nevoa", { diameter: RAIO * 2, height: 1.6, tessellation: 6 }, scene);
+    nevoa.rotation.y = Math.PI / 6; nevoa.position.y = -0.2; nevoa.bakeCurrentTransformIntoVertices();
+    const matN = new BABYLON.StandardMaterial("nevoa", scene);
+    matN.diffuseColor = new BABYLON.Color3(0.09, 0.1, 0.13); matN.specularColor = BABYLON.Color3.Black();
+    nevoa.material = matN; nevoa.isPickable = false; nevoa.setEnabled(false);
+    moldes.set("nevoa", nevoa);
+
+    // penumbra: já explorado, mas fora da vista agora (fica escurecido)
+    const penumbra = BABYLON.MeshBuilder.CreateDisc("penumbra", { radius: RAIO, tessellation: 6 }, scene);
+    penumbra.rotation.x = Math.PI / 2; penumbra.rotation.y = Math.PI / 6; penumbra.position.y = 1.3;
+    penumbra.bakeCurrentTransformIntoVertices();
+    const matP = new BABYLON.StandardMaterial("penumbra", scene);
+    matP.diffuseColor = BABYLON.Color3.Black(); matP.disableLighting = true; matP.alpha = 0.42;
+    penumbra.material = matP; penumbra.isPickable = false; penumbra.setEnabled(false);
+    moldes.set("penumbra", penumbra);
     console.info("peças do mapa:", [...moldes.keys()].length);
 }
 
@@ -196,8 +215,11 @@ function desenhar(mapa) {
     for (const c of mapa.celulas) {
         const p = centro(c.q, c.r);
         const giro = sorteio(c.q, c.r, 6);
+        const vis = c.vis ?? 2;
+        if (c.terreno !== "Agua") { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+        if (vis === 0) { colocar("nevoa", p); continue; }
+        if (vis === 1) colocar("penumbra", p);
         if (c.terreno === "Agua") { colocar("hex_water", p); continue; }
-        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
         colocar("hex_grass", p);
         const chave = c.q + "," + c.r;
         const capital = capitais.get(chave);
@@ -212,7 +234,8 @@ function desenhar(mapa) {
     for (const m of desenho) {
         m.thinInstanceBufferUpdated("matrix");
         m.thinInstanceRefreshBoundingInfo(true);
-        if (!m.name.startsWith("hex_")) sombras.addShadowCaster(m, false);
+        if (!/^(hex_|nevoa|penumbra)/.test(m.name)) sombras.addShadowCaster(m, false);
+        if (m.name === "nevoa") m.receiveShadows = false;
     }
 
     // mar além do mapa, até o horizonte
@@ -229,8 +252,10 @@ function desenhar(mapa) {
     criarNuvens(minX, maxX, minZ, maxZ);
 
     mapa.limites = { minX, maxX, minZ, maxZ };
-    camera.target = centro(mapa.reinos[0].capitalQ, mapa.reinos[0].capitalR);
-    camera.radius = innerHeight > innerWidth ? 34 : 26;
+    if (mapa.centralizar) {
+        camera.target = centro(mapa.reinos[0].capitalQ, mapa.reinos[0].capitalR);
+        camera.radius = innerHeight > innerWidth ? 30 : 22;
+    }
 
     // chão invisível só para saber em qual hexágono o jogador tocou
     const chao = BABYLON.MeshBuilder.CreateGround("toque", { width: 400, height: 400 }, scene);
@@ -259,12 +284,12 @@ function desenharTerritorios(mapa, porPos) {
         traco.material = matT; traco.isPickable = false;
         let tracos = 0;
         for (const c of mapa.celulas) {
-            if (c.dono !== reino.id) continue;
+            if (c.dono !== reino.id || (c.vis ?? 2) === 0) continue;
             tinta.thinInstanceAdd(BABYLON.Matrix.Translation(...centro(c.q, c.r).add(new BABYLON.Vector3(0, 0.03, 0)).asArray()), false);
             const a = centro(c.q, c.r);
             for (const [dq, dr] of [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]) {
                 const viz = porPos.get((c.q + dq) + "," + (c.r + dr));
-                if (viz && viz.dono === reino.id) continue;
+                if (viz && viz.dono === reino.id && (viz.vis ?? 2) !== 0) continue;
                 const b = centro(c.q + dq, c.r + dr);
                 const meio = a.add(b).scale(0.5);
                 const dir = b.subtract(a).normalize();
@@ -299,8 +324,8 @@ function criarNuvens(minX, maxX, minZ, maxZ) {
         if (!molde) continue;
         const n = molde.clone("nuvem" + i);
         n.setEnabled(true);
-        n.position = new BABYLON.Vector3(minX + Math.random() * (maxX - minX), 6 + Math.random() * 2, minZ + Math.random() * (maxZ - minZ));
-        n.scaling.setAll(0.6 + Math.random() * 0.5);
+        n.position = new BABYLON.Vector3(minX + Math.random() * (maxX - minX), 10 + Math.random() * 3, minZ + Math.random() * (maxZ - minZ));
+        n.scaling.setAll(0.45 + Math.random() * 0.35);
         n.visibility = 0.85;
         n.isPickable = false;
         const vel = 0.3 + Math.random() * 0.4;
@@ -315,7 +340,7 @@ function criarNuvens(minX, maxX, minZ, maxZ) {
 function configurarToque() {
     // toque rápido (sem arrastar) escolhe o hexágono
     scene.onPointerObservable.add(info => {
-        if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || !mapaAtual) return;
+        if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || !mapaAtual || modo !== "jogo") return;
         const pick = scene.pick(scene.pointerX, scene.pointerY, m => m.name === "toque");
         if (!pick?.hit) return;
         const { q, r } = hexDoPonto(pick.pickedPoint.x, pick.pickedPoint.z);
@@ -327,15 +352,33 @@ function configurarToque() {
     });
 }
 
-/** Troca o mapa (novo sorteio) sem recarregar as peças. */
-export function redesenhar(mapa) { if (scene) desenhar(mapa); }
+/** Troca o mapa ou mostra o novo turno, sem recarregar as peças. */
+export function redesenhar(mapa) { if (scene) { desenhar(mapa); if (modo === "fundo") enquadrarFundo(); } }
+
+/** "fundo": câmera de cinema girando atrás do menu. "jogo": o jogador controla. */
+export function definirModo(novo) {
+    modo = novo;
+    if (!scene) return;
+    destaque?.setEnabled(false);
+    if (modo === "jogo") camera.attachControl(canvas, true);
+    else { camera.detachControl(); enquadrarFundo(); }
+}
+
+function enquadrarFundo() {
+    const l = mapaAtual?.limites;
+    if (!l) return;
+    camera.target = new BABYLON.Vector3((l.minX + l.maxX) / 2, 0, (l.minZ + l.maxZ) / 2);
+    camera.radius = innerHeight > innerWidth ? 44 : 30;
+    camera.beta = 0.82;
+}
 
 function limpar() {
     for (const o of observadores) scene.onBeforeRenderObservable.remove(o);
     observadores = [];
     for (const m of desenho) {
         if (moldes && moldes.get(m.name) === m) { m.thinInstanceCount = 0; m.setEnabled(false); m.thinInstanceSetBuffer("matrix", null); continue; }
-        m.dispose(false, true);
+        // nuvens são cópias das peças e dividem a textura com elas: não apagar a textura junto
+        m.dispose(false, !m.name.startsWith("nuvem"));
     }
     desenho = [];
 }

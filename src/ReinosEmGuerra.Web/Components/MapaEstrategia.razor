@@ -1,107 +1,202 @@
+@using ReinosEmGuerra.Core.Jogo
 @using ReinosEmGuerra.Core.Mapa
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-@* Mapa de estratégia em hexágonos: o C# gera o mundo (GeradorDeMapa) e o JavaScript só desenha. *@
+@*
+    O mapa de hexágonos é o coração do jogo:
+    - no menu, aparece inteiro ao fundo, com a câmera girando devagar;
+    - na partida, começa escuro e vai sendo descoberto conforme o reino cresce, turno a turno.
+    O C# (Partida, GeradorDeMapa) decide tudo; o JavaScript (mapa3d.js) só desenha.
+*@
 
-<canvas id="mapa3d" class="mapa3d" tabindex="-1" aria-label="Mapa de estratégia"></canvas>
+@if (!Mostrar3D || !_pronto)
+{
+    <FundoEras Animado="AnimacoesDeFundo" />
+}
 
-<div class="hud mapa-hud">
-    <button type="button" class="voltar hud-voltar" @onclick="AoVoltar">‹ Menu</button>
+@if (Mostrar3D && !_falhou)
+{
+    <canvas id="mapa3d" class="mapa3d @(_pronto ? "visivel" : "") @(_partida is null ? "fundo-menu" : "")" tabindex="-1"
+            aria-label="Mapa de estratégia"></canvas>
+}
 
-    <div class="mapa-topo">
-        <span class="mapa-titulo">Mapa do reino</span>
-        <button type="button" class="voltar" @onclick="NovoMapa" disabled="@(!_pronto)">Novo mapa</button>
+@if (Ativo && !_pronto && !_falhou && _partida is null)
+{
+    <div class="carregando-3d" role="status">
+        <span>Carregando o mapa</span>
+        <div class="barra"><div style="width:@(_progresso)%"></div></div>
     </div>
+}
 
-    @if (!_pronto && !_falhou)
-    {
-        <div class="carregando-3d" role="status">
-            <span>Preparando o mapa</span>
-            <div class="barra"><div style="width:@(_progresso)%"></div></div>
+@if (_partida is { } partida)
+{
+    <div class="hud mapa-hud">
+        <button type="button" class="voltar hud-voltar" @onclick="Sair">‹ Menu</button>
+
+        <div class="barra-reino" role="status">
+            <span class="turno">Turno @partida.Turno</span>
+            <span title="Ouro">🪙 @partida.Tesouro.Saldo.Ouro <small>+@_renda.Ouro</small></span>
+            <span title="Comida guardada para crescer">🌾 @partida.Crescimento/@partida.ComidaParaCrescer <small>+@_renda.Comida</small></span>
+            <span title="Hexágonos do reino">⬢ @partida.Territorio.Count</span>
         </div>
-    }
-    @if (_falhou)
-    {
-        <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D.</p>
-    }
 
-    @if (_selecionada is { } c)
-    {
-        <aside class="mapa-info" aria-live="polite">
-            <h3>@NomeDoTerreno(c.Terreno)</h3>
-            <p>@(c.Dono is int d ? _mapa.Reinos[d].Nome : "Terra sem dono")</p>
-            @if (_mapa.Reinos.FirstOrDefault(r => r.Capital == c.Posicao) is { } capital)
-            {
-                <p class="destaque">Capital de @capital.Nome</p>
-            }
-            <dl>
-                <dt>Movimento</dt><dd>@(c.Terreno.EhTerra() ? $"custa {c.Terreno.CustoDeMovimento()}" : "só por barco")</dd>
-                <dt>Construir</dt><dd>@(c.Terreno.PodeConstruir() ? "pode" : "não pode")</dd>
-            </dl>
-        </aside>
-    }
-    else
-    {
-        <p class="hud-dica teclado">Arraste para mover · roda do mouse para zoom · botão direito gira · clique num hexágono</p>
-        <p class="hud-dica toque">Arraste para mover · pinça para zoom · toque num hexágono</p>
-    }
+        <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(!_pronto)">Passar turno</button>
 
-    <ul class="mapa-legenda">
-        @foreach (var r in _mapa.Reinos)
+        @if (_falhou)
         {
-            <li><i style="background:@r.Cor"></i>@r.Nome</li>
+            <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D.</p>
         }
-    </ul>
-</div>
+
+        @if (_selecionada is { } c)
+        {
+            <aside class="mapa-info" aria-live="polite">
+                @if (partida.VisibilidadeDe(c.Posicao) == Visibilidade.Oculto)
+                {
+                    <h3>Terra desconhecida</h3>
+                    <p>O reino ainda não chegou até aqui. Cresça para descobrir.</p>
+                }
+                else
+                {
+                    <h3>@NomeDoTerreno(c.Terreno)</h3>
+                    <p>@DonoDe(partida, c)</p>
+                    @if (c.Posicao == partida.Capital)
+                    {
+                        <p class="destaque">Capital de @Imperador</p>
+                    }
+                    <dl>
+                        <dt>Rende</dt><dd>@TextoRenda(Partida.Rende(c.Terreno))</dd>
+                        <dt>Movimento</dt><dd>@(c.Terreno.EhTerra() ? $"custa {c.Terreno.CustoDeMovimento()}" : "só por barco")</dd>
+                    </dl>
+                }
+            </aside>
+        }
+        else if (partida.EventosDoTurno.Count > 0)
+        {
+            <ul class="mapa-eventos" aria-live="polite">
+                @foreach (var e in partida.EventosDoTurno)
+                {
+                    <li>@e</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p class="hud-dica teclado">Arraste para mover · roda do mouse para zoom · botão direito gira · clique num hexágono</p>
+            <p class="hud-dica toque">Arraste para mover · pinça para zoom · toque num hexágono</p>
+        }
+    </div>
+}
 
 @code {
-    [Parameter] public EventCallback AoVoltar { get; set; }
+    /// <summary>Mostra o mapa 3D (opção do jogador; desligado usa a ilustração leve).</summary>
+    [Parameter] public bool Ativo { get; set; } = true;
+    [Parameter] public bool AnimacoesDeFundo { get; set; } = true;
 
-    private MapaDoMundo _mapa = GeradorDeMapa.Gerar(2026);
+    /// <summary>Nome do imperador quando há partida; nulo = menu.</summary>
+    [Parameter] public string? Imperador { get; set; }
+    [Parameter] public EventCallback AoSair { get; set; }
+
+    private const int SementeDoMenu = 2026;
+
+    // a partida sempre precisa do mapa; no menu, depende da opção do jogador
+    private bool Mostrar3D => Ativo || _partida is not null;
+
+    private Partida? _partida;
+    private string? _imperadorAplicado;
+    private Recursos _renda;
     private Celula? _selecionada;
     private bool _pronto, _falhou;
     private int _progresso;
     private IJSObjectReference? _modulo;
     private DotNetObjectReference<MapaEstrategia>? _ref;
 
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Imperador == _imperadorAplicado) return;
+        _imperadorAplicado = Imperador;
+        _selecionada = null;
+        _partida = Imperador is null ? null : Partida.Nova(Random.Shared.Next(1, 100_000));
+        _renda = _partida?.RendaPorTurno() ?? Recursos.Nenhum;
+        if (_modulo is null || !_pronto) return;
+        // primeiro o modo (câmera), depois o desenho: assim a partida já começa olhando para a capital
+        await _modulo.InvokeVoidAsync("definirModo", _partida is null ? "fundo" : "jogo");
+        await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: true));
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa3d.js");
-        _ref = DotNetObjectReference.Create(this);
-        await _modulo.InvokeAsync<bool>("iniciar", "mapa3d", _ref, ParaDesenho(_mapa));
+        if (Mostrar3D && _modulo is null && !_falhou)
+        {
+            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa3d.js");
+            _ref ??= DotNetObjectReference.Create(this);
+            await _modulo.InvokeAsync<bool>("iniciar", "mapa3d", _ref, ParaDesenho(centralizar: true));
+        }
+        else if (!Mostrar3D && _modulo is not null)
+        {
+            await Desligar();
+        }
     }
 
-    private async Task NovoMapa()
+    private async Task PassarTurno()
     {
-        _mapa = GeradorDeMapa.Gerar(Random.Shared.Next(1, 100_000));
+        if (_partida is null || _modulo is null) return;
+        _partida.PassarTurno();
+        _renda = _partida.RendaPorTurno();
         _selecionada = null;
-        if (_modulo is not null) await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(_mapa));
+        await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
     }
+
+    private Task Sair() => AoSair.InvokeAsync();
 
     /// <summary>Só o que o desenho precisa, num formato simples para o JavaScript.</summary>
-    private static object ParaDesenho(MapaDoMundo mapa) => new
+    private object ParaDesenho(bool centralizar)
     {
-        celulas = mapa.Celulas.Select(c => new { q = c.Posicao.Q, r = c.Posicao.R, terreno = c.Terreno.ToString(), dono = c.Dono ?? -1 }),
-        reinos = mapa.Reinos.Select(r => new { id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R }),
-    };
+        var partida = _partida;
+        var mapa = partida?.Mapa ?? GeradorDeMapa.Gerar(SementeDoMenu);
+        return new
+        {
+            centralizar,
+            celulas = mapa.Celulas.Select(c => new
+            {
+                q = c.Posicao.Q,
+                r = c.Posicao.R,
+                terreno = c.Terreno.ToString(),
+                dono = partida is null ? c.Dono ?? -1
+                    : partida.Territorio.Contains(c.Posicao) ? 0
+                    : c.Dono == 1 ? 1 : -1,
+                vis = partida is null ? 2 : (int)partida.VisibilidadeDe(c.Posicao),
+            }),
+            reinos = mapa.Reinos.Select(r => new { id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R }),
+        };
+    }
 
     [JSInvokable]
-    public void EventoMapa(string evento, string valor)
+    public async Task EventoMapa(string evento, string valor)
     {
         switch (evento)
         {
             case "progresso": _progresso = int.TryParse(valor, out var p) ? p : 0; break;
-            case "carregado": _pronto = true; break;
+            case "carregado":
+                _pronto = true;
+                if (_partida is not null && _modulo is not null) await _modulo.InvokeVoidAsync("definirModo", "jogo");
+                break;
             case "erro": _falhou = true; break;
             case "celula":
                 var partes = valor.Split(',');
-                _selecionada = _mapa.Em(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
+                _selecionada = (_partida?.Mapa)?.Em(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
                 break;
         }
         StateHasChanged();
     }
+
+    private string DonoDe(Partida partida, Celula c) =>
+        partida.Territorio.Contains(c.Posicao) ? $"Reino de {Imperador}"
+        : c.Dono == 1 ? partida.Mapa.Reinos[1].Nome
+        : "Terra sem dono";
+
+    private static string TextoRenda(Recursos r) =>
+        r == Recursos.Nenhum ? "nada" : string.Join(" e ", new[] { r.Ouro > 0 ? $"{r.Ouro} ouro" : null, r.Comida > 0 ? $"{r.Comida} comida" : null }.Where(t => t is not null));
 
     private static string NomeDoTerreno(Terreno t) => t switch
     {
@@ -112,6 +207,15 @@
         Terreno.Montanha => "Montanha",
         _ => t.ToString(),
     };
+
+    private async Task Desligar()
+    {
+        try { await _modulo!.InvokeVoidAsync("parar"); } catch (JSDisconnectedException) { }
+        await _modulo!.DisposeAsync();
+        _modulo = null;
+        _pronto = false;
+        StateHasChanged();
+    }
 
     public async ValueTask DisposeAsync()
     {
