@@ -11,7 +11,7 @@ const VEL_ANDAR = 2.2, VEL_CORRER = 5.5, GRAVIDADE = -22, PULO = 7.5;
 let engine, scene, canvas, dotnet;
 let camMenu, camJogo, terreno, sol, sombras, pipeline;
 let heroi, raiz, animCorrer, animPular, animParado;
-let modo = "menu", carregado = false;
+let modo = "menu", carregado = false, celular = false, luzesTocha = [];
 let anguloMenu = 0, velY = 0, noChao = true, pulando = false;
 const teclas = new Set();
 let joy = { x: 0, y: 0 };
@@ -58,8 +58,9 @@ export async function iniciar(canvasId, dotnetRef) {
     configurarDecodificadores();
 
     engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: true }, true);
-    const celular = matchMedia("(pointer: coarse)").matches;
-    engine.setHardwareScalingLevel(celular ? Math.max(1, devicePixelRatio / 1.4) : 1 / Math.min(devicePixelRatio, 1.25));
+    celular = matchMedia("(pointer: coarse)").matches;
+    // celular: desenha em resolução menor (a tela é pequena, quase não se nota) e sobra fôlego para o resto
+    engine.setHardwareScalingLevel(celular ? Math.max(1, devicePixelRatio / 1.1) : 1 / Math.min(devicePixelRatio, 1.25));
 
     scene = new BABYLON.Scene(engine);
     globalThis.__cenaReinos = scene; // ajuda a depurar pelo console do navegador
@@ -79,7 +80,7 @@ export async function iniciar(canvasId, dotnetRef) {
     sol.position = new BABYLON.Vector3(-90, 60, 70);
     sol.intensity = 3.2;
     sol.diffuse = new BABYLON.Color3(1.0, 0.78, 0.55);
-    sombras = new BABYLON.ShadowGenerator(celular ? 1024 : 2048, sol);
+    sombras = new BABYLON.ShadowGenerator(celular ? 512 : 2048, sol);
     sombras.usePercentageCloserFiltering = true;
     sombras.filteringQuality = BABYLON.ShadowGenerator.QUALITY_MEDIUM;
     sombras.bias = 0.002;
@@ -92,7 +93,7 @@ export async function iniciar(canvasId, dotnetRef) {
     scene.collisionsEnabled = true; // a câmera não atravessa as ruínas
 
     criarCameras();
-    criarPosProcessamento(celular);
+    criarPosProcessamento();
     criarBrasas();
     criarTochas();
 
@@ -105,6 +106,10 @@ export async function iniciar(canvasId, dotnetRef) {
     try {
         await carregarFloresta();
         await carregarHeroi();
+        // as tochas só iluminam o que está perto delas (ruínas, chão e herói)
+        const perto = scene.meshes.filter(m => m === terreno || m.checkCollisions || heroi.includes(m));
+        for (const luz of luzesTocha) luz.includedOnlyMeshes = perto;
+        otimizarAutomaticamente();
         carregado = true;
         avisar("carregado");
     } catch (e) {
@@ -115,12 +120,23 @@ export async function iniciar(canvasId, dotnetRef) {
     return true;
 }
 
+// Se o aparelho não segurar 30 quadros por segundo, o Babylon vai tirando efeitos aos poucos
+// (brilho, sombras, partículas, resolução) até ficar fluido.
+function otimizarAutomaticamente() {
+    const opcoes = new BABYLON.SceneOptimizerOptions(30, 2000);
+    opcoes.addOptimization(new BABYLON.PostProcessesOptimization(0));
+    opcoes.addOptimization(new BABYLON.ParticlesOptimization(1));
+    opcoes.addOptimization(new BABYLON.ShadowsOptimization(2));
+    opcoes.addOptimization(new BABYLON.HardwareScalingOptimization(3, celular ? 3 : 2, 0.25));
+    BABYLON.SceneOptimizer.OptimizeAsync(scene, opcoes);
+}
+
 function avisar(evento, valor) {
     if (dotnet) dotnet.invokeMethodAsync("EventoMundo", evento, valor ?? 0);
 }
 
 async function carregarFloresta() {
-    const r = await BABYLON.SceneLoader.ImportMeshAsync("", base() + "modelos/", "floresta.glb", scene,
+    const r = await BABYLON.SceneLoader.ImportMeshAsync("", base() + "modelos/", celular ? "floresta-celular.glb" : "floresta-pc.glb", scene,
         ev => { if (ev.lengthComputable) avisar("progresso", Math.round(ev.loaded / ev.total * 90)); });
     for (const m of r.meshes) {
         if (!m.getTotalVertices || m.getTotalVertices() === 0) continue;
@@ -145,7 +161,7 @@ async function carregarFloresta() {
         if (/twig|cover/.test(nomeMat) && m.material) m.material.alphaCutOff = 0.18;
     }
     // celular: desenha só metade das cópias repetidas (plantas e pedrinhas) para ficar leve
-    if (matchMedia("(pointer: coarse)").matches)
+    if (celular)
         for (const m of r.meshes) if (m.thinInstanceCount > 4) m.thinInstanceCount = Math.ceil(m.thinInstanceCount / 2);
     for (const m of r.meshes) m.freezeWorldMatrix?.();
 }
@@ -226,10 +242,10 @@ function criarCameras() {
     camJogo.collisionRadius = new BABYLON.Vector3(0.4, 0.4, 0.4);
 }
 
-function criarPosProcessamento(celular) {
+function criarPosProcessamento() {
     pipeline = new BABYLON.DefaultRenderingPipeline("cinema", true, scene, [camMenu, camJogo]);
     pipeline.fxaaEnabled = true;
-    pipeline.bloomEnabled = true;
+    pipeline.bloomEnabled = !celular; // brilho é caro no celular
     pipeline.bloomThreshold = 0.85;
     pipeline.bloomWeight = 0.35;
     pipeline.bloomKernel = 48;
@@ -243,6 +259,7 @@ function criarPosProcessamento(celular) {
     ip.vignetteWeight = 2.2;
     ip.vignetteColor = new BABYLON.Color4(0, 0, 0, 0);
     pipeline.grainEnabled = !celular;
+    pipeline.samples = 1;
     pipeline.grain.intensity = 6;
     pipeline.grain.animated = true;
 }
@@ -284,10 +301,14 @@ function criarTochas() {
     const textura = texturaBrilho("fogo", 255, 120, 30);
     for (const [x, z] of posicoes) {
         const y = 1.2;
-        const luz = new BABYLON.PointLight("tocha", new BABYLON.Vector3(x, y + 0.6, z), scene);
-        luz.diffuse = new BABYLON.Color3(1, 0.55, 0.2);
-        luz.intensity = 25; luz.range = 14;
-        scene.onBeforeRenderObservable.add(() => { luz.intensity = 22 + Math.random() * 8; });
+        // Luz de verdade só no computador: no celular cada luz extra deixa TODOS os materiais mais caros
+        if (!celular) {
+            const luz = new BABYLON.PointLight("tocha", new BABYLON.Vector3(x, y + 0.6, z), scene);
+            luz.diffuse = new BABYLON.Color3(1, 0.55, 0.2);
+            luz.intensity = 25; luz.range = 14;
+            luzesTocha.push(luz);
+            scene.onBeforeRenderObservable.add(() => { luz.intensity = 22 + Math.random() * 8; });
+        }
         const fogo = new BABYLON.ParticleSystem("fogo", 300, scene);
         fogo.particleTexture = textura;
         fogo.emitter = new BABYLON.Vector3(x, y, z);
