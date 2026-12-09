@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReinosEmGuerra.Core/ReinosEmGuerra.Core.csproj" />
+    <Project Path="src/ReinosEmGuerra.Web/ReinosEmGuerra.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReinosEmGuerra.Core.Tests/ReinosEmGuerra.Core.Tests.csproj" />
+  </Folder>
+</Solution>

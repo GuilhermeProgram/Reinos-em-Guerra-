@@ -1,0 +1,17 @@
+{
+  "name": "Reinos em Guerra",
+  "short_name": "Reinos",
+  "description": "Tower defense com eras e imperadores, feito em C#.",
+  "id": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "pt-BR",
+  "background_color": "#12172a",
+  "theme_color": "#12172a",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" }
+  ]
+}

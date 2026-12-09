@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#12172a" />
+    <meta name="description" content="Reinos em Guerra: tower defense com eras e imperadores, feito em C# com Blazor WebAssembly." />
+    <title>Reinos em Guerra</title>
+    <!-- No GitHub Pages o site fica em /<nome-do-repositorio>/; localmente fica na raiz. -->
+    <script>
+        (function () {
+            var base = document.createElement("base");
+            var pasta = location.pathname.split("/")[1];
+            base.href = location.hostname.endsWith("github.io") && pasta ? "/" + pasta + "/" : "/";
+            document.head.prepend(base);
+        })();
+    </script>
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="carregando">
+            <h1>Reinos <span>em</span> Guerra</h1>
+            <div class="carregando-barra"><div></div></div>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui">
+        Ocorreu um erro inesperado.
+        <a href="." class="reload">Recarregar</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+
+</html>

@@ -1,0 +1,58 @@
+@page "/"
+
+<PageTitle>Reinos em Guerra</PageTitle>
+
+<main class="menu">
+    <header class="titulo">
+        <p class="sobretitulo">Defenda o seu reino através das eras</p>
+        <h1>Reinos <span>em</span> Guerra</h1>
+    </header>
+
+    <section aria-labelledby="escolha">
+        <h2 id="escolha">Escolha o seu imperador</h2>
+
+        <div class="imperadores">
+            @foreach (var imperador in Imperador.Todos)
+            {
+                var selecionado = imperador.Id == _escolhido;
+                <button type="button"
+                        class="cartao @(selecionado ? "selecionado" : "")"
+                        aria-pressed="@selecionado"
+                        @onclick="() => Escolher(imperador.Id)">
+                    <span class="reino">@imperador.Reino</span>
+                    <span class="nome">@imperador.Nome</span>
+                    <span class="bonus">@imperador.Bonus</span>
+                    <span class="poder"><strong>@imperador.Poder:</strong> @imperador.DescricaoPoder</span>
+                </button>
+            }
+        </div>
+    </section>
+
+    <button type="button" class="jogar" disabled="@(_escolhido is null)" @onclick="Jogar">
+        @(_escolhido is null ? "Escolha um imperador" : $"Jogar com {Imperador.Obter(_escolhido.Value).Nome}")
+    </button>
+
+    @if (_aviso is not null)
+    {
+        <p class="aviso" role="status">@_aviso</p>
+    }
+
+    <footer>Feito em C# com Blazor WebAssembly</footer>
+</main>
+
+@code {
+    private ImperadorId? _escolhido;
+    private string? _aviso;
+
+    private void Escolher(ImperadorId id)
+    {
+        _escolhido = id;
+        _aviso = null;
+    }
+
+    private void Jogar()
+    {
+        // A partida em si chega na etapa 2 (núcleo jogável).
+        _aviso = "A batalha está sendo construída. Volte na próxima etapa!";
+    }
+}
