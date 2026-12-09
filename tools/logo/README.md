@@ -6,7 +6,7 @@ Fonte: **Cinzel**, peso 900 (licença SIL Open Font License), de [google/fonts](
 
 ```bash
 pip install fonttools
-python3 gerar_logo.py ferro logo.svg preview.svg   # paletas: aco, ferro, bronze
+python3 gerar_logo.py serio logo.svg preview.svg   # paletas: serio, serio2, aco, ferro, bronze
 ```
 
-A logo oficial usa a paleta `ferro` (ferro escuro com borda dourada).
+A logo oficial usa a paleta `serio` (ferro grafite com borda dourada discreta, sem brilho de luz).
