@@ -7,25 +7,46 @@
     O mapa de hexágonos é o coração do jogo:
     - no menu, aparece inteiro ao fundo, com a câmera girando devagar;
     - na partida, começa escuro e vai sendo descoberto conforme o reino cresce, turno a turno.
-    O C# (Partida, GeradorDeMapa) decide tudo; o JavaScript (mapa3d.js) só desenha.
+    O C# (Partida, GeradorDeMapa) decide tudo; o JavaScript só desenha.
+
+    Há dois desenhistas com as mesmas funções:
+    - mapa2d.js: visto de cima, canvas 2D comum, levíssimo. É o padrão.
+    - mapa3d.js: Babylon.js com peças 3D. Só é baixado quando o jogador pede (Ctrl ou botão "3D").
+    O C# conversa sempre com "Desenho", que aponta para o que está na tela.
 *@
 
-@if (!Mostrar3D || !_pronto)
+@if (!_pronto2d && !(_em3D && _pronto3d))
 {
     <FundoEras Animado="AnimacoesDeFundo" />
 }
 
-@if (Mostrar3D && !_falhou)
+@if (Ativo)
 {
-    <canvas id="mapa3d" class="mapa3d @(_pronto ? "visivel" : "") @(_partida is null ? "fundo-menu" : "")" tabindex="-1"
-            aria-label="Mapa de estratégia"></canvas>
+    <canvas id="mapa2d" class="mapa3d @(_pronto2d && !(_em3D && _pronto3d) ? "visivel" : "escondido") @(_partida is null ? "fundo-menu" : "")"
+            tabindex="-1" aria-label="Mapa de estratégia (2D)"></canvas>
 }
 
-@if (Ativo && !_pronto && !_falhou && _partida is null)
+@if (_pediu3D && !_falhou3d)
+{
+    <canvas id="mapa3d" class="mapa3d @(_em3D && _pronto3d ? "visivel" : "escondido") @(_partida is null ? "fundo-menu" : "")"
+            tabindex="-1" aria-label="Mapa de estratégia (3D)"></canvas>
+}
+
+@if (_em3D && !_pronto3d && !_falhou3d)
 {
     <div class="carregando-3d" role="status">
-        <span>Carregando o mapa</span>
+        <span>Carregando o mapa 3D</span>
         <div class="barra"><div style="width:@(_progresso)%"></div></div>
+    </div>
+}
+
+@if (_semAceleracao && !_avisoFechado)
+{
+    <div class="aviso-desempenho" role="alert">
+        <p><strong>O navegador está sem aceleração de vídeo</strong>, por isso o jogo fica lento.
+            No Chrome ou Edge: Configurações › Sistema › ative "Usar aceleração de hardware quando disponível" e reabra o navegador.
+            Enquanto isso, o mapa 2D (Ctrl) continua leve.</p>
+        <button type="button" class="voltar" @onclick="() => _avisoFechado = true">Entendi</button>
     </div>
 }
 
@@ -41,11 +62,17 @@
             <span title="Hexágonos do reino">⬢ @partida.Territorio.Count</span>
         </div>
 
-        <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(!_pronto || _animando)">Passar turno</button>
+        <button type="button" class="voltar botao-visao" @onclick="AlternarVisao" disabled="@(_animando || (_em3D && !_pronto3d))"
+                title="Atalho: Ctrl" aria-pressed="@(_em3D.ToString().ToLowerInvariant())">
+            @(_em3D ? "Ver em 2D" : "Ver em 3D")
+        </button>
 
-        @if (_falhou)
+        <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(Desenho is null || _animando)">Passar turno</button>
+
+        @if (_falhou3d && !_avisoFechado)
         {
-            <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D.</p>
+            <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D. Seguimos no 2D.
+                <button type="button" class="voltar" @onclick="() => _avisoFechado = true">Ok</button></p>
         }
 
         @if (_tropa is { } tropa)
@@ -94,16 +121,19 @@
         }
         else
         {
-            <p class="hud-dica teclado">Clique no guerreiro para andar · arraste para mover o mapa · roda do mouse para zoom</p>
+            <p class="hud-dica teclado">Clique no guerreiro para andar · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
             <p class="hud-dica toque">Toque no guerreiro para andar · arraste para mover · pinça para zoom</p>
         }
     </div>
 }
 
 @code {
-    /// <summary>Mostra o mapa 3D (opção do jogador; desligado usa a ilustração leve).</summary>
+    /// <summary>Liga o mapa (o Home só liga depois de ler as opções salvas).</summary>
     [Parameter] public bool Ativo { get; set; } = true;
+    /// <summary>Opção do jogador: abrir já em 3D. Padrão: 2D, que é bem mais leve.</summary>
+    [Parameter] public bool ComecarEm3D { get; set; }
     [Parameter] public bool AnimacoesDeFundo { get; set; } = true;
+    [Parameter] public bool MostrarFps { get; set; }
 
     /// <summary>Nome do imperador quando há partida; nulo = menu.</summary>
     [Parameter] public string? Imperador { get; set; }
@@ -111,56 +141,142 @@
 
     private const int SementeDoMenu = 2026;
 
-    // a partida sempre precisa do mapa; no menu, depende da opção do jogador
-    private bool Mostrar3D => Ativo || _partida is not null;
-
     private Partida? _partida;
     private string? _imperadorAplicado;
     private Recursos _renda;
     private Celula? _selecionada;
     private Unidade? _tropa;          // tropa escolhida pelo jogador
     private bool _animando;
-    private bool _pronto, _falhou;
+
+    // os dois desenhistas
+    private IJSObjectReference? _mod2d, _mod3d;
+    private bool _pronto2d, _pronto3d, _falhou3d;
+    private bool _em3D;               // o que o jogador está vendo agora
+    private bool _pediu3D;            // já pediu o 3D alguma vez (aí o canvas 3D existe)
+    private bool? _comecarAplicado;   // a opção "abrir em 3D" só vale na abertura e quando muda
+    private bool _trocando;
+    private double[]? _centro;        // onde a outra visão estava olhando (para a troca não "pular")
     private int _progresso;
-    private IJSObjectReference? _modulo;
+    private bool? _fpsAplicado;
+    private bool _semAceleracao, _avisoFechado;
     private DotNetObjectReference<MapaEstrategia>? _ref;
+
+    /// <summary>O desenhista que está na tela (nulo enquanto carrega).</summary>
+    private IJSObjectReference? Desenho => _em3D ? (_pronto3d ? _mod3d : null) : (_pronto2d ? _mod2d : null);
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Ativo && _comecarAplicado != ComecarEm3D)
+        {
+            _comecarAplicado = ComecarEm3D;
+            if (ComecarEm3D != _em3D) await TrocarVisao(ComecarEm3D);
+        }
+
         if (Imperador == _imperadorAplicado) return;
         _imperadorAplicado = Imperador;
         _selecionada = null;
         _tropa = null;
         _partida = Imperador is null ? null : Partida.Nova(Random.Shared.Next(1, 100_000));
         _renda = _partida?.RendaPorTurno() ?? Recursos.Nenhum;
-        if (_modulo is null || !_pronto) return;
         // primeiro o modo (câmera), depois o desenho: assim a partida já começa olhando para a capital
-        await _modulo.InvokeVoidAsync("definirModo", _partida is null ? "fundo" : "jogo");
-        await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: true));
+        foreach (var m in Prontos())
+        {
+            await m.InvokeVoidAsync("definirModo", Modo);
+            await m.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: true));
+        }
+    }
+
+    private string Modo => _partida is null ? "fundo" : "jogo";
+
+    private IEnumerable<IJSObjectReference> Prontos()
+    {
+        if (_pronto2d && _mod2d is not null) yield return _mod2d;
+        if (_pronto3d && _mod3d is not null) yield return _mod3d;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Mostrar3D && _modulo is null && !_falhou)
+        _ref ??= DotNetObjectReference.Create(this);
+
+        // o 2D sempre existe: é leve e serve de fundo do menu
+        if (Ativo && _mod2d is null)
         {
-            _modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa3d.js");
-            _ref ??= DotNetObjectReference.Create(this);
-            await _modulo.InvokeAsync<bool>("iniciar", "mapa3d", _ref, ParaDesenho(centralizar: true));
+            _mod2d = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa2d.js");
+            await _mod2d.InvokeAsync<bool>("iniciar", "mapa2d", _ref, ParaDesenho(centralizar: true));
+            await _mod2d.InvokeVoidAsync("ouvirCtrl", _ref);
+            if (_em3D) await _mod2d.InvokeVoidAsync("pausar", true);
         }
-        else if (!Mostrar3D && _modulo is not null)
+
+        // o 3D só é baixado na primeira vez que o jogador pede
+        if (_pediu3D && _mod3d is null && !_falhou3d)
         {
-            await Desligar();
+            _mod3d = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mapa3d.js");
+            await _mod3d.InvokeAsync<bool>("iniciar", "mapa3d", _ref, ParaDesenho(centralizar: true));
         }
+
+        if (Desenho is { } d && _fpsAplicado != MostrarFps)
+        {
+            _fpsAplicado = MostrarFps;
+            await d.InvokeVoidAsync("mostrarMedidor", MostrarFps);
+        }
+    }
+
+    /// <summary>Ctrl no teclado ou o botão "Ver em 3D/2D". Fora da partida o Ctrl não faz nada.</summary>
+    [JSInvokable]
+    public async Task AlternarVisao()
+    {
+        if (_partida is null || _animando || _trocando) return;
+        if (_em3D && !_pronto3d) return; // ainda carregando
+        await TrocarVisao(!_em3D);
+        StateHasChanged();
+    }
+
+    private async Task TrocarVisao(bool para3D)
+    {
+        _trocando = true;
+        try
+        {
+            var antes = Desenho;
+            if (antes is not null)
+            {
+                _centro = _partida is null ? null : await antes.InvokeAsync<double[]?>("centroDaVisao");
+                await antes.InvokeVoidAsync("mostrarMedidor", false);
+                await antes.InvokeVoidAsync("pausar", true);
+            }
+            _fpsAplicado = null;
+            _em3D = para3D;
+            if (para3D && !_pediu3D)
+            {
+                _pediu3D = true; // o canvas 3D aparece na próxima renderização e aí o motor é carregado
+                _progresso = 0;
+                return;
+            }
+            await MostrarAtual(centralizar: false);
+        }
+        finally { _trocando = false; }
+    }
+
+    /// <summary>Acorda o desenhista da vez e passa para ele o estado atual da partida.</summary>
+    private async Task MostrarAtual(bool centralizar)
+    {
+        if (Desenho is not { } d) return;
+        await d.InvokeVoidAsync("pausar", false);
+        await d.InvokeVoidAsync("definirModo", Modo);
+        await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar));
+        if (!centralizar && _centro is { Length: 2 } c) await d.InvokeVoidAsync("olharPara", c[0], c[1]);
+        if (_tropa is not null) await MostrarAlcance(_tropa);
+        else await d.InvokeVoidAsync("limparAlcance");
+        _fpsAplicado = MostrarFps;
+        await d.InvokeVoidAsync("mostrarMedidor", MostrarFps);
     }
 
     private async Task PassarTurno()
     {
-        if (_partida is null || _modulo is null) return;
-        if (_animando) return;
+        if (_partida is null || Desenho is not { } d || _animando) return;
         _partida.PassarTurno();
         _renda = _partida.RendaPorTurno();
         _selecionada = null;
-        await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
+        await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
         if (_tropa is not null) await MostrarAlcance(_tropa); // movimento renovado
     }
 
@@ -194,12 +310,22 @@
     {
         switch (evento)
         {
-            case "progresso": _progresso = int.TryParse(valor, out var p) ? p : 0; break;
-            case "carregado":
-                _pronto = true;
-                if (_partida is not null && _modulo is not null) await _modulo.InvokeVoidAsync("definirModo", "jogo");
+            case "carregado2d":
+                _pronto2d = true;
+                if (!_em3D) await MostrarAtual(centralizar: true);
                 break;
-            case "erro": _falhou = true; break;
+            case "progresso": _progresso = int.TryParse(valor, out var p) ? p : 0; break;
+            case "carregado": // mapa 3D
+                _pronto3d = true;
+                if (_em3D) await MostrarAtual(centralizar: _centro is null);
+                else await _mod3d!.InvokeVoidAsync("pausar", true);
+                break;
+            case "erro": // o 3D não abriu: volta para o 2D
+                _falhou3d = true;
+                _em3D = false;
+                await MostrarAtual(centralizar: false);
+                break;
+            case "semAceleracao": _semAceleracao = true; break;
             case "celula":
                 var partes = valor.Split(',');
                 await TocouEm(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
@@ -214,7 +340,7 @@
     /// </summary>
     private async Task TocouEm(Hexagono h)
     {
-        if (_partida is null || _modulo is null || _animando) return;
+        if (_partida is null || Desenho is not { } d || _animando) return;
 
         if (_partida.UnidadeEm(h) is { Dono: 0 } tropa)
         {
@@ -228,23 +354,25 @@
         {
             _animando = true;
             StateHasChanged();
-            await _modulo.InvokeVoidAsync("animarMovimento", escolhida.Id,
+            await d.InvokeVoidAsync("animarMovimento", escolhida.Id,
                 caminho.Select(p => new[] { p.Q, p.R }), caminho.Select(p => _partida.Mapa.Em(p)!.Terreno.ToString()));
             _animando = false;
-            await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false)); // a névoa recua
+            await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false)); // a névoa recua
             if (escolhida.MovimentoRestante > 0) await MostrarAlcance(escolhida);
+            else await d.InvokeVoidAsync("limparAlcance");
             return;
         }
 
         _tropa = null;
-        await _modulo.InvokeVoidAsync("limparAlcance");
+        await d.InvokeVoidAsync("limparAlcance");
         _selecionada = _partida.Mapa.Em(h);
     }
 
     private async Task MostrarAlcance(Unidade tropa)
     {
+        if (Desenho is not { } d) return;
         var alcance = _partida!.AlcanceDe(tropa).ToList();
-        await _modulo!.InvokeVoidAsync("mostrarAlcance", tropa.Id,
+        await d.InvokeVoidAsync("mostrarAlcance", tropa.Id,
             alcance.Select(p => new[] { p.Q, p.R }), alcance.Select(p => _partida.Mapa.Em(p)!.Terreno.ToString()));
     }
 
@@ -266,24 +394,18 @@
         _ => t.ToString(),
     };
 
-    private async Task Desligar()
-    {
-        try { await _modulo!.InvokeVoidAsync("parar"); } catch (JSDisconnectedException) { }
-        await _modulo!.DisposeAsync();
-        _modulo = null;
-        _pronto = false;
-        StateHasChanged();
-    }
-
     public async ValueTask DisposeAsync()
     {
-        if (_modulo is null) return;
-        try
+        foreach (var m in new[] { _mod2d, _mod3d })
         {
-            await _modulo.InvokeVoidAsync("parar");
-            await _modulo.DisposeAsync();
+            if (m is null) continue;
+            try
+            {
+                await m.InvokeVoidAsync("parar");
+                await m.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
         }
-        catch (JSDisconnectedException) { }
         _ref?.Dispose();
     }
 }

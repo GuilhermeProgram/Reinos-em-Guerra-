@@ -34,9 +34,10 @@ public class ConfiguracoesTests
     }
 
     [Fact]
-    public void Cenario_3D_vem_ligado_por_padrao()
+    public void Mapa_comeca_em_2D_por_padrao()
     {
-        Assert.True(Configuracoes.Padrao.Cenario3D);
+        Assert.False(Configuracoes.Padrao.MapaEm3D);
+        Assert.False(Configuracoes.Padrao.MostrarFps);
     }
 
     [Fact]

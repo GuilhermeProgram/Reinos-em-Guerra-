@@ -55,6 +55,9 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     // Desempenho: desenha na resolução da tela (sem "super-resolução"), e o celular um pouco abaixo
     engine = new BABYLON.Engine(canvas, true, { antialias: true, powerPreference: "high-performance" }, false);
     engine.setHardwareScalingLevel(celular ? Math.max(1, devicePixelRatio / 1.6) : 1);
+    // Navegador sem aceleração de vídeo (placa desligada ou bloqueada) desenha tudo no processador: aí trava.
+    placaDeVideo = engine.getGlInfo()?.renderer ?? "";
+    if (/swiftshader|llvmpipe|software|basic render/i.test(placaDeVideo)) avisar("semAceleracao", placaDeVideo);
     scene = new BABYLON.Scene(engine);
     scene.skipPointerMovePicking = true;   // não procura objetos a cada movimento do mouse
     scene.autoClearDepthAndStencil = false;
@@ -70,6 +73,7 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     sol.position = new BABYLON.Vector3(30, 40, -20);
     const sombras = new BABYLON.ShadowGenerator(celular ? 1024 : 2048, sol);
     sombras.usePercentageCloserFiltering = true;
+    sombras.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW; // menos amostras por pixel
     sombras.bias = 0.004;
     // O cenário não se mexe: a sombra é calculada uma vez por desenho do mapa, não a cada quadro.
     // (era o que mais pesava: todas as árvores eram desenhadas duas vezes por quadro)
@@ -93,13 +97,65 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     desenhar(mapa);
     configurarToque();
     definirModo(modo);
-    engine.runRenderLoop(() => scene.render());
+    engine.runRenderLoop(quadro);
     addEventListener("resize", redimensionar);
     avisar("carregado");
     return true;
 }
 
 function avisar(evento, valor) { dotnet?.invokeMethodAsync("EventoMapa", evento, valor ?? ""); }
+
+// ---------------- Desenho sob demanda ----------------
+// Antes o mapa era redesenhado a 60 (ou 144) quadros por segundo o tempo todo, mesmo parado.
+// Agora: rápido só quando algo se mexe (câmera, tropa andando); parado, cai para ~24 quadros/s,
+// o suficiente para a respiração do guerreiro e as nuvens, e a placa de vídeo descansa.
+const QUADRO_CALMO = 1000 / 24;
+let ultimoQuadro = 0, agitadoAte = 0, ultimaCamera = "";
+let fps = 0, contagem = 0, inicioContagem = performance.now();
+
+export function agitar(ms = 600) { agitadoAte = Math.max(agitadoAte, performance.now() + ms); }
+
+function cameraMexeu() {
+    const c = camera;
+    const chave = `${c.alpha.toFixed(4)}|${c.beta.toFixed(4)}|${c.radius.toFixed(3)}|${c.target.x.toFixed(3)}|${c.target.z.toFixed(3)}`;
+    const mudou = chave !== ultimaCamera;
+    ultimaCamera = chave;
+    return mudou || c.inertialAlphaOffset || c.inertialBetaOffset || c.inertialRadiusOffset
+        || c.inertialPanningX || c.inertialPanningY;
+}
+
+function quadro() {
+    const agora = performance.now();
+    // no menu a câmera gira sozinha bem devagar: isso não precisa de quadros rápidos
+    const mexeu = cameraMexeu() && modo === "jogo";
+    const agitado = agora < agitadoAte || mexeu || [...unidades.values()].some(u => u.andando);
+    if (agitado) agitar(400);
+    if (!agitado && agora - ultimoQuadro < QUADRO_CALMO) return;
+    ultimoQuadro = agora;
+    dtAtual = Math.min(0.1, (agora - marcaTempo) / 1000);
+    marcaTempo = agora;
+    scene.render();
+    contagem++;
+    if (agora - inicioContagem >= 1000) {
+        fps = Math.round(contagem * 1000 / (agora - inicioContagem));
+        contagem = 0; inicioContagem = agora;
+        if (medidor) medidor.textContent = `${fps} quadros/s · ${placaDeVideo.replace(/^ANGLE \(|\)$/g, "").slice(0, 60)}`;
+    }
+}
+
+// tempo real entre quadros desenhados (com o desenho sob demanda, o "delta" do motor não serve)
+let marcaTempo = performance.now(), dtAtual = 0;
+function segundosDesdeUltimo() { return dtAtual; }
+
+let medidor = null, placaDeVideo = "";
+/** Mostra (ou esconde) um contador de quadros por segundo no canto da tela. */
+export function mostrarMedidor(sim) {
+    if (sim && !medidor) {
+        medidor = document.createElement("div");
+        medidor.className = "medidor-fps";
+        document.body.appendChild(medidor);
+    } else if (!sim && medidor) { medidor.remove(); medidor = null; }
+}
 
 function criarCamera() {
     camera = new BABYLON.ArcRotateCamera("estrategia", -Math.PI / 2, 0.85, 30, BABYLON.Vector3.Zero(), scene);
@@ -122,7 +178,7 @@ function criarCamera() {
     // não deixa a câmera fugir do mapa; no menu, gira devagar como num filme
     scene.onBeforeRenderObservable.add(() => {
         if (!mapaAtual) return;
-        if (modo === "fundo") { camera.alpha += engine.getDeltaTime() / 1000 * 0.025; return; }
+        if (modo === "fundo") { camera.alpha += segundosDesdeUltimo() * 0.025; return; }
         const t = camera.target, lim = mapaAtual.limites;
         t.x = BABYLON.Scalar.Clamp(t.x, lim.minX, lim.maxX);
         t.z = BABYLON.Scalar.Clamp(t.z, lim.minZ, lim.maxZ);
@@ -266,6 +322,7 @@ function desenhar(mapa) {
     if (mapa.centralizar) {
         camera.target = centro(mapa.reinos[0].capitalQ, mapa.reinos[0].capitalR);
         camera.radius = innerHeight > innerWidth ? 30 : 22;
+        camera.alpha = -Math.PI / 2; // norte para cima, igual ao mapa 2D
     }
 
     // chão invisível só para saber em qual hexágono o jogador tocou
@@ -341,7 +398,7 @@ function criarNuvens(minX, maxX, minZ, maxZ) {
         n.isPickable = false;
         const vel = 0.3 + Math.random() * 0.4;
         observadores.push(scene.onBeforeRenderObservable.add(() => {
-            n.position.x += vel * engine.getDeltaTime() / 1000;
+            n.position.x += vel * segundosDesdeUltimo();
             if (n.position.x > maxX + 8) n.position.x = minX - 8;
         }));
         desenho.push(n);
@@ -474,17 +531,19 @@ export function mostrarAlcance(id, lista, terrenos) {
 }
 
 export function limparAlcance() {
+    agitar();
     anelSelecao?.setEnabled(false);
     if (marcasAlcance) { marcasAlcance.thinInstanceCount = 0; marcasAlcance.setEnabled(false); }
 }
 
 /** Troca o mapa ou mostra o novo turno, sem recarregar as peças. */
-export function redesenhar(mapa) { if (scene) { desenhar(mapa); if (modo === "fundo") enquadrarFundo(); } }
+export function redesenhar(mapa) { if (scene) { desenhar(mapa); if (modo === "fundo") enquadrarFundo(); agitar(); } }
 
 /** "fundo": câmera de cinema girando atrás do menu. "jogo": o jogador controla. */
 export function definirModo(novo) {
     modo = novo;
     if (!scene) return;
+    agitar();
     destaque?.setEnabled(false);
     if (modo === "jogo") camera.attachControl(canvas, true);
     else { camera.detachControl(); enquadrarFundo(); }
@@ -511,9 +570,31 @@ function limpar() {
 
 function redimensionar() { engine?.resize(); }
 
+/** Ponto do mapa no centro da tela (x, y do mapa 2D), para o 2D abrir no mesmo lugar. */
+export function centroDaVisao() { return camera ? [camera.target.x, -camera.target.z] : null; }
+
+/** Olha para um ponto vindo do mapa 2D, com o norte para cima. */
+export function olharPara(x, y) {
+    if (!camera) return;
+    camera.target = new BABYLON.Vector3(x, 0, -y);
+    camera.alpha = -Math.PI / 2;
+    agitar();
+}
+
+/** Escondido atrás do 2D, o 3D para de desenhar (a placa de vídeo fica livre). */
+export function pausar(sim) {
+    if (!engine) return;
+    engine.stopRenderLoop();
+    if (sim) return;
+    engine.resize();
+    engine.runRenderLoop(quadro);
+    agitar();
+}
+
 export function parar() {
     geracao++;
     removeEventListener("resize", redimensionar);
+    mostrarMedidor(false);
     engine?.dispose();
     engine = scene = moldes = mapaAtual = moldeCavaleiro = marcasAlcance = anelSelecao = null; desenho = [];
     unidades.clear();

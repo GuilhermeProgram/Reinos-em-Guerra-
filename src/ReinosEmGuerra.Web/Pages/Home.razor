@@ -4,8 +4,10 @@
 
 <PageTitle>Reinos em Guerra</PageTitle>
 
-<MapaEstrategia Ativo="_config.Cenario3D && _configCarregada"
+<MapaEstrategia Ativo="_configCarregada"
+                ComecarEm3D="_config.MapaEm3D"
                 AnimacoesDeFundo="_config.AnimacoesDeFundo"
+                MostrarFps="_config.MostrarFps"
                 Imperador="@(_tela == Tela.Partida ? _imperadorDaPartida : null)"
                 AoSair="VoltarAoMenu" />
 
@@ -118,9 +120,14 @@
                         <span>Mostrar dicas durante a partida</span>
                     </label>
                     <label class="alternar">
-                        <input type="checkbox" checked="@_config.Cenario3D"
-                               @onchange="e => Alterar(_config with { Cenario3D = (bool)e.Value! })" />
-                        <span>Mapa 3D girando no fundo do menu (desligue em celular mais fraco)</span>
+                        <input type="checkbox" checked="@_config.MapaEm3D"
+                               @onchange="e => Alterar(_config with { MapaEm3D = (bool)e.Value! })" />
+                        <span>Abrir o mapa já em 3D (mais pesado; na partida, Ctrl ou o botão "3D" alternam)</span>
+                    </label>
+                    <label class="alternar">
+                        <input type="checkbox" checked="@_config.MostrarFps"
+                               @onchange="e => Alterar(_config with { MostrarFps = (bool)e.Value! })" />
+                        <span>Mostrar quadros por segundo (para conferir o desempenho)</span>
                     </label>
                     <label class="alternar">
                         <input type="checkbox" checked="@_config.AnimacoesDeFundo"

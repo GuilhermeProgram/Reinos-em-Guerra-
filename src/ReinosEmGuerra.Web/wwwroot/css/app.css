@@ -222,8 +222,7 @@ h1 { margin: 0; line-height: 0; }
     border: 1px solid var(--borda);
     border-radius: 4px;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    /* sem desfoque do fundo: com o mapa 3D animado atrás, o desfoque é refeito a cada quadro e pesa muito */
 }
 
 .painel-topo {
@@ -498,6 +497,9 @@ h1 { margin: 0; line-height: 0; }
 
 .mapa3d.visivel { opacity: 1; }
 .mapa3d.fundo-menu { pointer-events: none; }
+.mapa3d.escondido { visibility: hidden; opacity: 0; transition: none; }
+
+.botao-visao { position: fixed; top: 16px; right: 16px; }
 
 .barra-reino {
     position: fixed;
@@ -570,3 +572,34 @@ h1 { margin: 0; line-height: 0; }
     .mapa-eventos { bottom: 84px; max-width: calc(100vw - 32px); width: max-content; }
     .mapa-hud .hud-dica { bottom: 84px; white-space: normal; text-align: center; max-width: calc(100vw - 32px); }
 }
+
+.medidor-fps {
+    position: fixed;
+    z-index: 50;
+    left: 8px;
+    bottom: 8px;
+    padding: 3px 8px;
+    font: 12px/1.4 ui-monospace, monospace;
+    color: #9fe08a;
+    background: rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+.aviso-desempenho {
+    position: fixed;
+    z-index: 40;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(560px, calc(100vw - 32px));
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+    background: rgba(60, 20, 12, 0.92);
+    border: 1px solid #d9734a;
+    color: #f3e6da;
+    font-size: 0.85rem;
+}
+
+.aviso-desempenho p { margin: 0; }

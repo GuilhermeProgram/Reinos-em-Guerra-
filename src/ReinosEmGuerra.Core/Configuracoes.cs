@@ -20,8 +20,15 @@ public sealed record Configuracoes
     /// <summary>Efeitos de fundo animados (brasas). Pode ser desligado em celulares mais fracos.</summary>
     public bool AnimacoesDeFundo { get; init; } = true;
 
-    /// <summary>Cenário 3D realista atrás do menu. Desligado, o menu usa a ilustração leve (bom para celular fraco).</summary>
-    public bool Cenario3D { get; init; } = true;
+    /// <summary>
+    /// Abre o mapa já em 3D. Desligado (padrão), o mapa abre em 2D visto de cima, que é bem mais leve;
+    /// o 3D continua a um Ctrl (ou um toque no botão "3D") de distância.
+    /// O nome mudou de "Cenario3D" de propósito: quem tinha o 3D salvo volta a começar no 2D.
+    /// </summary>
+    public bool MapaEm3D { get; init; }
+
+    /// <summary>Mostra um contador de quadros por segundo (para conferir se o jogo está leve).</summary>
+    public bool MostrarFps { get; init; }
 
     public static Configuracoes Padrao { get; } = new();
 }
