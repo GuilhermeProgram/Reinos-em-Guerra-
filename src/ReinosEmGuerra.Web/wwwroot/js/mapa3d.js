@@ -7,6 +7,9 @@ const LARG = 2, PASSO_Z = 1.732;   // distância entre centros: 2 na horizontal,
 
 let engine, scene, canvas, dotnet, camera, moldes, desenho = [], destaque, mapaAtual;
 let celular = false, observadores = [], geracao = 0, modo = "fundo";
+let moldeCavaleiro, escalaCavaleiro = 1;
+const unidades = new Map();   // id -> { raiz, anims, q, r }
+let marcasAlcance, anelSelecao;
 
 function base() { return document.baseURI.replace(/[^/]*$/, ""); }
 
@@ -49,9 +52,12 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     if (!BABYLON.Engine.isSupported()) { avisar("erro"); return false; }
 
     celular = matchMedia("(pointer: coarse)").matches;
-    engine = new BABYLON.Engine(canvas, true, { antialias: true }, true);
-    engine.setHardwareScalingLevel(celular ? Math.max(1, devicePixelRatio / 1.5) : 1 / Math.min(devicePixelRatio, 1.5));
+    // Desempenho: desenha na resolução da tela (sem "super-resolução"), e o celular um pouco abaixo
+    engine = new BABYLON.Engine(canvas, true, { antialias: true, powerPreference: "high-performance" }, false);
+    engine.setHardwareScalingLevel(celular ? Math.max(1, devicePixelRatio / 1.6) : 1);
     scene = new BABYLON.Scene(engine);
+    scene.skipPointerMovePicking = true;   // não procura objetos a cada movimento do mouse
+    scene.autoClearDepthAndStencil = false;
     globalThis.__mapaReinos = scene; // ajuda a depurar pelo console
     scene.clearColor = new BABYLON.Color4(0.52, 0.68, 0.78, 1);
     scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -65,20 +71,23 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     const sombras = new BABYLON.ShadowGenerator(celular ? 1024 : 2048, sol);
     sombras.usePercentageCloserFiltering = true;
     sombras.bias = 0.004;
+    // O cenário não se mexe: a sombra é calculada uma vez por desenho do mapa, não a cada quadro.
+    // (era o que mais pesava: todas as árvores eram desenhadas duas vezes por quadro)
+    sombras.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     scene.metadata = { sombras };
 
     criarCamera();
 
-    const pipeline = new BABYLON.DefaultRenderingPipeline("mapa", true, scene, [camera]);
-    pipeline.fxaaEnabled = true;
-    // cores das peças já são "pintadas": sem tone mapping para não amarelar o campo
-    pipeline.imageProcessing.toneMappingEnabled = false;
-    pipeline.imageProcessing.contrast = 1.08;
-    pipeline.imageProcessing.vignetteEnabled = true;
-    pipeline.imageProcessing.vignetteWeight = 1.4;
+    // Ajuste de imagem direto nos materiais (sem passada extra de pós-processamento na tela inteira)
+    const ip = scene.imageProcessingConfiguration;
+    ip.toneMappingEnabled = false; // cores das peças já são "pintadas": sem tone mapping para não amarelar o campo
+    ip.contrast = 1.08;
+    ip.vignetteEnabled = true;
+    ip.vignetteWeight = 1.4;
 
     try {
         await carregarMoldes();
+        await carregarCavaleiro();
     } catch (e) { console.error(e); avisar("erro"); return false; }
 
     desenhar(mapa);
@@ -231,6 +240,7 @@ function desenhar(mapa) {
             case "Montanha": colocar(["mountain_A", "mountain_C", "mountain_B_grass_trees"][sorteio(c.q, c.r, 3)], p, giro); break;
         }
     }
+    sombras.getShadowMap().resetRefreshCounter(); // recalcula a sombra uma vez para o mapa novo
     for (const m of desenho) {
         m.thinInstanceBufferUpdated("matrix");
         m.thinInstanceRefreshBoundingInfo(true);
@@ -250,6 +260,7 @@ function desenhar(mapa) {
 
     desenharTerritorios(mapa, porPos);
     criarNuvens(minX, maxX, minZ, maxZ);
+    sincronizarUnidades(mapa.unidades ?? [], porPos);
 
     mapa.limites = { minX, maxX, minZ, maxZ };
     if (mapa.centralizar) {
@@ -352,6 +363,121 @@ function configurarToque() {
     });
 }
 
+// ---------------- Tropas ----------------
+
+async function carregarCavaleiro() {
+    moldeCavaleiro = await BABYLON.SceneLoader.LoadAssetContainerAsync(base() + "modelos/", "cavaleiro.glb", scene);
+    // mede o modelo para ele ficar do tamanho certo em cima do hexágono (menor que o castelo)
+    const tmp = moldeCavaleiro.instantiateModelsToScene(n => "medida_" + n, false);
+    const { min, max } = tmp.rootNodes[0].getHierarchyBoundingVectors(true);
+    escalaCavaleiro = 1.3 / Math.max(0.01, max.y - min.y);
+    tmp.dispose();
+}
+
+/** Altura do chão de cada terreno (colina é mais alta que campo). */
+function alturaDo(terreno) { return terreno === "Colina" ? 0.32 : 0; }
+
+function sincronizarUnidades(lista, porPos) {
+    const ids = new Set(lista.map(u => u.id));
+    for (const [id, u] of unidades) if (!ids.has(id)) { u.inst.dispose(); unidades.delete(id); }
+    for (const dados of lista) {
+        let u = unidades.get(dados.id);
+        if (!u) u = criarUnidade(dados.id);
+        if (u.andando) continue;
+        const cel = porPos.get(dados.q + "," + dados.r);
+        u.raiz.position = centro(dados.q, dados.r).add(new BABYLON.Vector3(0, alturaDo(cel?.terreno), 0));
+        u.q = dados.q; u.r = dados.r;
+    }
+}
+
+function criarUnidade(id) {
+    const inst = moldeCavaleiro.instantiateModelsToScene(n => `tropa${id}_${n}`, false);
+    const raiz = new BABYLON.TransformNode("tropa" + id, scene);
+    for (const r of inst.rootNodes) { r.parent = raiz; r.scaling.scaleInPlace(escalaCavaleiro); }
+    raiz.rotation.y = Math.PI;
+    // sombra simples (um disco escuro): a sombra do sol só é calculada para o cenário parado
+    const sombra = BABYLON.MeshBuilder.CreateDisc("sombra" + id, { radius: 0.32, tessellation: 20 }, scene);
+    sombra.rotation.x = Math.PI / 2; sombra.position.y = 0.02; sombra.parent = raiz; sombra.isPickable = false;
+    const mat = new BABYLON.StandardMaterial("sombra" + id, scene);
+    mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.35;
+    sombra.material = mat;
+    for (const m of raiz.getChildMeshes()) m.isPickable = false;
+    const anims = Object.fromEntries(inst.animationGroups.map(g => [g.name.replace(/^tropa\d+_/, ""), g]));
+    const u = { id, inst, raiz, anims, andando: false };
+    tocar(u, "Idle");
+    unidades.set(id, u);
+    return u;
+}
+
+function tocar(u, nome, repetir = true) {
+    for (const g of Object.values(u.anims)) if (g.isPlaying && !g.name.endsWith(nome)) g.stop();
+    const g = Object.values(u.anims).find(a => a.name.endsWith(nome));
+    g?.start(repetir, 1, g.from, g.to);
+    return g;
+}
+
+/** Anda passo a passo pelo caminho (lista de [q, r]); a promessa termina quando chega. */
+export function animarMovimento(id, caminho, terrenos) {
+    const u = unidades.get(id);
+    if (!u || !caminho.length) return Promise.resolve();
+    limparAlcance();
+    u.andando = true;
+    tocar(u, "Walking_A");
+    const pontos = caminho.map(([q, r], i) => centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]), 0)));
+    return new Promise(ok => {
+        let i = 0, t = 0, de = u.raiz.position.clone();
+        const obs = scene.onBeforeRenderObservable.add(() => {
+            const para = pontos[i];
+            const dir = para.subtract(de);
+            const alvoGiro = Math.atan2(dir.x, dir.z);
+            u.raiz.rotation.y = BABYLON.Scalar.LerpAngle(u.raiz.rotation.y, alvoGiro, 0.25);
+            t += engine.getDeltaTime() / 1000 / 0.45; // 0,45 s por hexágono
+            u.raiz.position = BABYLON.Vector3.Lerp(de, para, Math.min(1, t));
+            if (t < 1) return;
+            i++; t = 0; de = para.clone();
+            if (i < pontos.length) return;
+            scene.onBeforeRenderObservable.remove(obs);
+            u.andando = false;
+            u.q = caminho.at(-1)[0]; u.r = caminho.at(-1)[1];
+            tocar(u, "Idle");
+            ok();
+        });
+    });
+}
+
+/** Destaca a tropa escolhida e os hexágonos para onde ela pode ir. */
+export function mostrarAlcance(id, lista, terrenos) {
+    limparAlcance();
+    const u = unidades.get(id);
+    if (!u) return;
+    if (!anelSelecao) {
+        anelSelecao = BABYLON.MeshBuilder.CreateTorus("selecao", { diameter: 0.9, thickness: 0.06, tessellation: 32 }, scene);
+        const m = new BABYLON.StandardMaterial("selecao", scene);
+        m.emissiveColor = new BABYLON.Color3(1, 0.85, 0.4); m.disableLighting = true;
+        anelSelecao.material = m; anelSelecao.isPickable = false;
+    }
+    anelSelecao.parent = u.raiz; anelSelecao.position.y = 0.05; anelSelecao.setEnabled(true);
+
+    if (!marcasAlcance) {
+        marcasAlcance = BABYLON.MeshBuilder.CreateDisc("alcance", { radius: RAIO * 0.8, tessellation: 6 }, scene);
+        marcasAlcance.rotation.x = Math.PI / 2; marcasAlcance.rotation.y = Math.PI / 6;
+        marcasAlcance.bakeCurrentTransformIntoVertices();
+        const m = new BABYLON.StandardMaterial("alcance", scene);
+        m.emissiveColor = new BABYLON.Color3(1, 0.86, 0.45); m.disableLighting = true; m.alpha = 0.35;
+        marcasAlcance.material = m; marcasAlcance.isPickable = false;
+    }
+    lista.forEach(([q, r], i) => marcasAlcance.thinInstanceAdd(
+        BABYLON.Matrix.Translation(...centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]) + 0.06, 0)).asArray()), false));
+    marcasAlcance.thinInstanceBufferUpdated("matrix");
+    marcasAlcance.thinInstanceRefreshBoundingInfo(false);
+    marcasAlcance.setEnabled(lista.length > 0);
+}
+
+export function limparAlcance() {
+    anelSelecao?.setEnabled(false);
+    if (marcasAlcance) { marcasAlcance.thinInstanceCount = 0; marcasAlcance.setEnabled(false); }
+}
+
 /** Troca o mapa ou mostra o novo turno, sem recarregar as peças. */
 export function redesenhar(mapa) { if (scene) { desenhar(mapa); if (modo === "fundo") enquadrarFundo(); } }
 
@@ -389,5 +515,6 @@ export function parar() {
     geracao++;
     removeEventListener("resize", redimensionar);
     engine?.dispose();
-    engine = scene = moldes = mapaAtual = null; desenho = [];
+    engine = scene = moldes = mapaAtual = moldeCavaleiro = marcasAlcance = anelSelecao = null; desenho = [];
+    unidades.clear();
 }

@@ -18,6 +18,8 @@ public sealed class Partida
     private readonly HashSet<Hexagono> _explorados = [];
     private readonly HashSet<Hexagono> _visiveis = [];
     private readonly List<string> _eventos = [];
+    private readonly List<Unidade> _unidades = [];
+    private int _proximoId = 1;
 
     public Partida(MapaDoMundo mapa)
     {
@@ -26,6 +28,9 @@ public sealed class Partida
         // começa pequeno: só a capital e os vizinhos de terra
         _territorio = [Capital, .. Capital.Vizinhos().Where(h => mapa.Em(h)?.Terreno.EhTerra() == true)];
         Tesouro = new Tesouro(new Recursos(Ouro: 20, Comida: 0));
+        // o primeiro guerreiro começa ao lado do castelo, pronto para explorar
+        var inicio = Capital.Vizinhos().FirstOrDefault(h => mapa.Em(h)?.Terreno == Terreno.Campo, Capital);
+        _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, inicio));
         AtualizarVisao();
     }
 
@@ -44,6 +49,29 @@ public sealed class Partida
 
     public IReadOnlySet<Hexagono> Territorio => _territorio;
     public IReadOnlyList<string> EventosDoTurno => _eventos;
+    public IReadOnlyList<Unidade> Unidades => _unidades;
+
+    public Unidade? UnidadeEm(Hexagono h) => _unidades.FirstOrDefault(u => u.Posicao == h);
+
+    /// <summary>Hexágonos para onde a tropa ainda pode andar neste turno (sem contar onde ela está).</summary>
+    public IReadOnlyCollection<Hexagono> AlcanceDe(Unidade u) =>
+        Caminhos.Alcance(Mapa, u.Posicao, u.MovimentoRestante, h => UnidadeEm(h) is not null)
+            .Keys.Where(h => h != u.Posicao).ToList();
+
+    /// <summary>
+    /// Anda com a tropa até o destino, se couber no movimento do turno.
+    /// Devolve o caminho percorrido (para a tela animar) ou nulo se não deu.
+    /// </summary>
+    public IReadOnlyList<Hexagono>? Mover(Unidade u, Hexagono destino)
+    {
+        if (!_unidades.Contains(u)) return null;
+        var caminho = Caminhos.Ate(Mapa, u.Posicao, destino, u.MovimentoRestante, h => UnidadeEm(h) is not null);
+        if (caminho is null) return null;
+        u.MovimentoRestante -= caminho.Sum(h => Mapa.Em(h)!.Terreno.CustoDeMovimento());
+        u.Posicao = destino;
+        AtualizarVisao();
+        return caminho;
+    }
 
     public Visibilidade VisibilidadeDe(Hexagono h) =>
         _visiveis.Contains(h) ? Visibilidade.Visivel
@@ -80,6 +108,8 @@ public sealed class Partida
         }
         Crescimento = Math.Min(Crescimento, ComidaParaCrescer);
 
+        foreach (var u in _unidades) u.NovoTurno();
+
         var antes = _explorados.Count;
         Turno++;
         AtualizarVisao();
@@ -106,7 +136,8 @@ public sealed class Partida
     {
         _visiveis.Clear();
         foreach (var c in Mapa.Celulas)
-            if (_territorio.Any(t => t.DistanciaAte(c.Posicao) <= AlcanceDaVisao))
+            if (_territorio.Any(t => t.DistanciaAte(c.Posicao) <= AlcanceDaVisao)
+                || _unidades.Any(u => u.Dono == 0 && u.Posicao.DistanciaAte(c.Posicao) <= u.Visao))
                 _visiveis.Add(c.Posicao);
         _explorados.UnionWith(_visiveis);
     }

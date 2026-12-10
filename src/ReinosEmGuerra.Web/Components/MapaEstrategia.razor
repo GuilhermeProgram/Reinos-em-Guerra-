@@ -41,14 +41,26 @@
             <span title="Hexágonos do reino">⬢ @partida.Territorio.Count</span>
         </div>
 
-        <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(!_pronto)">Passar turno</button>
+        <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(!_pronto || _animando)">Passar turno</button>
 
         @if (_falhou)
         {
             <p class="aviso mapa-aviso" role="alert">Este aparelho não conseguiu abrir o mapa 3D.</p>
         }
 
-        @if (_selecionada is { } c)
+        @if (_tropa is { } tropa)
+        {
+            <aside class="mapa-info" aria-live="polite">
+                <h3>@tropa.Nome</h3>
+                <p>Do reino de @Imperador</p>
+                <dl>
+                    <dt>Movimento</dt><dd>@tropa.MovimentoRestante de @tropa.MovimentoMaximo</dd>
+                    <dt>Vida</dt><dd>@tropa.Vida de @tropa.VidaMaxima</dd>
+                </dl>
+                <p class="nota">@(tropa.MovimentoRestante > 0 ? "Toque num hexágono dourado para andar." : "Sem movimento neste turno. Passe o turno.")</p>
+            </aside>
+        }
+        else if (_selecionada is { } c)
         {
             <aside class="mapa-info" aria-live="polite">
                 @if (partida.VisibilidadeDe(c.Posicao) == Visibilidade.Oculto)
@@ -82,8 +94,8 @@
         }
         else
         {
-            <p class="hud-dica teclado">Arraste para mover · roda do mouse para zoom · botão direito gira · clique num hexágono</p>
-            <p class="hud-dica toque">Arraste para mover · pinça para zoom · toque num hexágono</p>
+            <p class="hud-dica teclado">Clique no guerreiro para andar · arraste para mover o mapa · roda do mouse para zoom</p>
+            <p class="hud-dica toque">Toque no guerreiro para andar · arraste para mover · pinça para zoom</p>
         }
     </div>
 }
@@ -106,6 +118,8 @@
     private string? _imperadorAplicado;
     private Recursos _renda;
     private Celula? _selecionada;
+    private Unidade? _tropa;          // tropa escolhida pelo jogador
+    private bool _animando;
     private bool _pronto, _falhou;
     private int _progresso;
     private IJSObjectReference? _modulo;
@@ -116,6 +130,7 @@
         if (Imperador == _imperadorAplicado) return;
         _imperadorAplicado = Imperador;
         _selecionada = null;
+        _tropa = null;
         _partida = Imperador is null ? null : Partida.Nova(Random.Shared.Next(1, 100_000));
         _renda = _partida?.RendaPorTurno() ?? Recursos.Nenhum;
         if (_modulo is null || !_pronto) return;
@@ -141,10 +156,12 @@
     private async Task PassarTurno()
     {
         if (_partida is null || _modulo is null) return;
+        if (_animando) return;
         _partida.PassarTurno();
         _renda = _partida.RendaPorTurno();
         _selecionada = null;
         await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
+        if (_tropa is not null) await MostrarAlcance(_tropa); // movimento renovado
     }
 
     private Task Sair() => AoSair.InvokeAsync();
@@ -168,6 +185,7 @@
                 vis = partida is null ? 2 : (int)partida.VisibilidadeDe(c.Posicao),
             }),
             reinos = mapa.Reinos.Select(r => new { id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R }),
+            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono }),
         };
     }
 
@@ -184,10 +202,50 @@
             case "erro": _falhou = true; break;
             case "celula":
                 var partes = valor.Split(',');
-                _selecionada = (_partida?.Mapa)?.Em(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
+                await TocouEm(new Hexagono(int.Parse(partes[0]), int.Parse(partes[1])));
                 break;
         }
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// Toque no mapa: na própria tropa, escolhe ela; num hexágono do alcance, anda até lá;
+    /// em qualquer outro lugar, mostra as informações do hexágono.
+    /// </summary>
+    private async Task TocouEm(Hexagono h)
+    {
+        if (_partida is null || _modulo is null || _animando) return;
+
+        if (_partida.UnidadeEm(h) is { Dono: 0 } tropa)
+        {
+            _tropa = tropa;
+            _selecionada = null;
+            await MostrarAlcance(tropa);
+            return;
+        }
+
+        if (_tropa is { } escolhida && _partida.Mover(escolhida, h) is { } caminho)
+        {
+            _animando = true;
+            StateHasChanged();
+            await _modulo.InvokeVoidAsync("animarMovimento", escolhida.Id,
+                caminho.Select(p => new[] { p.Q, p.R }), caminho.Select(p => _partida.Mapa.Em(p)!.Terreno.ToString()));
+            _animando = false;
+            await _modulo.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false)); // a névoa recua
+            if (escolhida.MovimentoRestante > 0) await MostrarAlcance(escolhida);
+            return;
+        }
+
+        _tropa = null;
+        await _modulo.InvokeVoidAsync("limparAlcance");
+        _selecionada = _partida.Mapa.Em(h);
+    }
+
+    private async Task MostrarAlcance(Unidade tropa)
+    {
+        var alcance = _partida!.AlcanceDe(tropa).ToList();
+        await _modulo!.InvokeVoidAsync("mostrarAlcance", tropa.Id,
+            alcance.Select(p => new[] { p.Q, p.R }), alcance.Select(p => _partida.Mapa.Em(p)!.Terreno.ToString()));
     }
 
     private string DonoDe(Partida partida, Celula c) =>
