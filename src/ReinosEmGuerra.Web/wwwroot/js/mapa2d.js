@@ -101,7 +101,7 @@ function enquadrarFundo() {
 
 function pedirDesenho() { if (!pedido && vivo && !pausado) pedido = requestAnimationFrame(quadro); }
 
-let fundoInicio = 0, contagem = 0, inicioContagem = performance.now();
+let fundoInicio = 0, contagem = 0;
 
 function quadro(agora) {
     pedido = 0;
@@ -119,15 +119,28 @@ function quadro(agora) {
     }
 
     pintar();
-    medir(agora);
+    medir();
     if (continuar) pedirDesenho();
 }
 
-function medir(agora) {
-    contagem++;
-    if (agora - inicioContagem < 1000) return;
-    if (medidor) medidor.textContent = `${Math.round(contagem * 1000 / (agora - inicioContagem))} quadros/s · mapa 2D (desenha só quando muda)`;
-    contagem = 0; inicioContagem = agora;
+// conta os desenhos do mapa (parado, o 2D não desenha nada: 0 é o normal)
+function medir() { contagem++; }
+
+/** O contador mede a fluidez real do navegador (quadros/s) e quantas vezes o mapa foi desenhado. */
+let lacoMedidor = 0;
+function rodarMedidor() {
+    let quadros = 0, inicio = performance.now();
+    const passo = agora => {
+        if (!medidor) return;
+        quadros++;
+        if (agora - inicio >= 1000) {
+            const s = (agora - inicio) / 1000;
+            medidor.textContent = `${Math.round(quadros / s)} quadros/s · mapa 2D desenhado ${Math.round(contagem / s)}x/s`;
+            quadros = 0; contagem = 0; inicio = agora;
+        }
+        lacoMedidor = requestAnimationFrame(passo);
+    };
+    lacoMedidor = requestAnimationFrame(passo);
 }
 
 function caminhoHex(x, y, raio) {
@@ -385,8 +398,12 @@ function limitarCamera() {
 // ---------------- Outros ----------------
 
 export function mostrarMedidor(sim) {
-    if (sim && !medidor) { medidor = document.createElement("div"); medidor.className = "medidor-fps"; document.body.appendChild(medidor); }
-    else if (!sim && medidor) { medidor.remove(); medidor = null; }
+    if (sim && !medidor) {
+        medidor = document.createElement("div"); medidor.className = "medidor-fps"; medidor.textContent = "medindo…";
+        document.body.appendChild(medidor);
+        rodarMedidor();
+    }
+    else if (!sim && medidor) { medidor.remove(); medidor = null; cancelAnimationFrame(lacoMedidor); }
 }
 
 /** Ctrl alterna entre 2D e 3D (no celular há um botão na tela). */

@@ -126,6 +126,9 @@ function cameraMexeu() {
 
 function quadro() {
     const agora = performance.now();
+    // intervalo real entre quadros do navegador (inclui o trabalho da placa de vídeo, que o render() não mostra)
+    if (ultimaChamada) { somaIntervalo += agora - ultimaChamada; chamadas++; }
+    ultimaChamada = agora;
     // no menu a câmera gira sozinha bem devagar: isso não precisa de quadros rápidos
     const mexeu = cameraMexeu() && modo === "jogo";
     const agitado = agora < agitadoAte || mexeu || [...unidades.values()].some(u => u.andando);
@@ -138,9 +141,30 @@ function quadro() {
     contagem++;
     if (agora - inicioContagem >= 1000) {
         fps = Math.round(contagem * 1000 / (agora - inicioContagem));
-        contagem = 0; inicioContagem = agora;
-        if (medidor) medidor.textContent = `${fps} quadros/s · ${placaDeVideo.replace(/^ANGLE \(|\)$/g, "").slice(0, 60)}`;
+        const medio = chamadas ? somaIntervalo / chamadas : 16;
+        contagem = 0; chamadas = 0; somaIntervalo = 0; inicioContagem = agora;
+        ajustarQualidade(medio);
+        if (medidor) medidor.textContent =
+            `${fps} desenhos/s (parado: 24 de propósito) · navegador a ${Math.round(1000 / Math.max(medio, 1))} quadros/s · qualidade ${3 - nivelQualidade}/3 · ${placaDeVideo.replace(/^ANGLE \(|\)$/g, "").slice(0, 50)}`;
     }
+}
+
+// Qualidade automática: se o navegador leva mais de 22 ms entre quadros (menos de ~45 quadros/s),
+// baixa a resolução e depois desliga as sombras. Só desce, nunca sobe (evita ficar piscando).
+let somaIntervalo = 0, chamadas = 0, ultimaChamada = 0, nivelQualidade = 0, segundosLentos = 0;
+function ajustarQualidade(msPorQuadro) {
+    if (nivelQualidade >= 2 || !engine) return;
+    segundosLentos = msPorQuadro > 22 ? segundosLentos + 1 : 0;
+    if (segundosLentos < 2) return;
+    segundosLentos = 0;
+    nivelQualidade++;
+    if (nivelQualidade === 1) engine.setHardwareScalingLevel(engine.getHardwareScalingLevel() * 1.5);
+    if (nivelQualidade === 2) {
+        const sombras = scene?.metadata?.sombras;
+        if (sombras) sombras.getShadowMap().renderList.length = 0;
+        scene.shadowsEnabled = false;
+    }
+    console.info("Mapa 3D: qualidade reduzida para", 3 - nivelQualidade, "de 3");
 }
 
 // tempo real entre quadros desenhados (com o desenho sob demanda, o "delta" do motor não serve)
@@ -585,6 +609,7 @@ export function olharPara(x, y) {
 export function pausar(sim) {
     if (!engine) return;
     engine.stopRenderLoop();
+    ultimaChamada = 0; segundosLentos = 0;
     if (sim) return;
     engine.resize();
     engine.runRenderLoop(quadro);
@@ -593,6 +618,7 @@ export function pausar(sim) {
 
 export function parar() {
     geracao++;
+    nivelQualidade = 0; segundosLentos = 0; ultimaChamada = 0;
     removeEventListener("resize", redimensionar);
     mostrarMedidor(false);
     engine?.dispose();
