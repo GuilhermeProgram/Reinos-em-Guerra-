@@ -11,7 +11,9 @@
 <canvas id="c" width="240" height="392"></canvas>
 <script src="lib/babylon/babylon.js"></script>
 <script src="lib/babylon/babylonjs.loaders.min.js"></script>
-<script>
+<script type="module">
+import { todasAsReceitas } from "./js/receitas.js";
+
 // Medidas da foto (o mapa 2D lê as mesmas no JSON gerado)
 const K = 96;                 // pixels por unidade do mundo
 const LARGURA = 240, ALTURA = 392;
@@ -25,14 +27,15 @@ async function fotografar() {
     const scene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
     scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-    scene.imageProcessingConfiguration.toneMappingEnabled = false;
-    scene.imageProcessingConfiguration.contrast = 1.08;
+    const ip = scene.imageProcessingConfiguration;
+    ip.toneMappingEnabled = false;
+    ip.contrast = 1.08;
     // cores um pouco menos "de brinquedo" (o mesmo ajuste do mapa3d.js)
     const curvas = new BABYLON.ColorCurves();
     curvas.globalSaturation = -28;
     curvas.shadowsHue = 220; curvas.shadowsDensity = 12; curvas.shadowsSaturation = 20;
-    scene.imageProcessingConfiguration.colorCurvesEnabled = true;
-    scene.imageProcessingConfiguration.colorCurves = curvas;
+    ip.colorCurvesEnabled = true;
+    ip.colorCurves = curvas;
 
     // mesma luz do mapa 3D
     const ceu = new BABYLON.HemisphericLight("ceu", new BABYLON.Vector3(0.2, 1, 0.1), scene);
@@ -77,22 +80,50 @@ async function fotografar() {
     }
     for (const m of c.meshes) m.setEnabled(false);
 
+    // altura do topo da grama (a textura fica logo acima)
+    const m0 = moldes.get("hex_grass"); m0.refreshBoundingInfo();
+    const topoGrama = m0.getBoundingInfo().boundingBox.maximumWorld.y;
+
+    // textura de grama: um hexágono fino por cima do chão
+    const grama = BABYLON.MeshBuilder.CreateDisc("grama", { radius: RAIO * 0.985, tessellation: 6 }, scene);
+    grama.rotation.x = Math.PI / 2; grama.rotation.y = Math.PI / 6;
+    grama.bakeCurrentTransformIntoVertices();
+    const matG = new BABYLON.StandardMaterial("grama", scene);
+    matG.diffuseTexture = new BABYLON.Texture("img/textura-grama.webp", scene);
+    matG.diffuseTexture.uScale = matG.diffuseTexture.vScale = 0.55;
+    matG.specularColor = BABYLON.Color3.Black();
+    grama.material = matG; grama.setEnabled(false);
+
     // cavaleiro (pose parada)
     const cav = await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "cavaleiro.glb", scene);
 
     let cena = [];
     function limpar() { for (const m of cena) m.dispose(); cena = []; sombras.getShadowMap().renderList.length = 0; }
-    function por(nome, dx = 0, dz = 0, k = 1, giro = 0, dy = 0) {
+    function por(nome, dx = 0, dz = 0, k = 1, giro = 0) {
         const molde = moldes.get(nome);
         if (!molde) throw new Error("peça não existe: " + nome);
         const m = molde.clone(nome + "_foto");
         m.setEnabled(true);
-        m.position.set(dx, dy, dz); m.scaling.setAll(k); m.rotation.y = giro * Math.PI / 3;
+        m.position.set(dx, 0, dz); m.scaling.setAll(k); m.rotation.y = giro * Math.PI / 3;
         m.receiveShadows = true;
         if (!/^hex_/.test(nome)) sombras.addShadowCaster(m);
         cena.push(m);
+        return m;
     }
-    function porCavaleiro(cor) {
+    function porGrama() {
+        const g = grama.clone("grama_foto");
+        g.setEnabled(true); g.position.y = topoGrama + 0.004; g.receiveShadows = true;
+        // cada foto pega um pedaço diferente da textura
+        g.material = matG.clone("grama_m"); g.material.diffuseTexture = matG.diffuseTexture.clone();
+        g.material.diffuseTexture.uOffset = Math.random(); g.material.diffuseTexture.vOffset = Math.random();
+        cena.push(g, g.material);
+    }
+    function montar(receita) {
+        if (receita.base) por(receita.base, 0, 0, 1, receita.giroBase ?? 0);
+        if (receita.grama) porGrama();
+        for (const [n, dx, dz, k, g] of receita.pecas) por(n, dx, dz, k, g);
+    }
+    function porCavaleiro() {
         const inst = cav.instantiateModelsToScene(n => "foto_" + n, false);
         const pai = new BABYLON.TransformNode("cav", scene);
         for (const r of inst.rootNodes) r.parent = pai;
@@ -103,7 +134,6 @@ async function fotografar() {
         inst.animationGroups.forEach(g => g.stop());
         idle?.start(false); idle?.goToFrame(0); idle?.pause();
         for (const m of pai.getChildMeshes()) { sombras.addShadowCaster(m); cena.push(m); }
-        // sombra: disco suave no chão
         const disco = BABYLON.MeshBuilder.CreateDisc("sombra", { radius: 0.34, tessellation: 24 }, scene);
         disco.rotation.x = Math.PI / 2; disco.position.y = 0.01;
         const mat = new BABYLON.StandardMaterial("sombra", scene);
@@ -112,44 +142,24 @@ async function fotografar() {
         cena.push(disco, pai, ...inst.animationGroups);
     }
 
-    const CAPITAL = cor => ({
-        1: [["tent", -0.5, 0.25, 1.35, 0], ["tent", 0.5, 0.3, 1.3, 2], ["tent", 0.02, -0.52, 1.4, 4]],
-        2: [[`building_home_A_${cor}`, -0.45, 0.32, 0.85, 0], [`building_home_B_${cor}`, 0.48, 0.28, 0.85, 2], [`building_well_${cor}`, 0, -0.45, 0.9, 0]],
-        3: [[`building_church_${cor}`, -0.45, -0.32, 0.72, 3], [cor === "red" ? "building_market_red" : `building_home_B_${cor}`, 0.48, -0.28, 0.72, 3],
-            [`building_home_A_${cor}`, -0.42, 0.45, 0.7, 0], [`building_tower_A_${cor}`, 0.45, 0.45, 0.68, 0]],
-        4: [[`building_castle_${cor}`, 0, 0, 1, 3]],
-    });
-
-    // lista de fotos: nome -> como montar
-    const fotos = {
-        campo: () => por("hex_grass"),
-        agua: () => por("hex_water"),
-    };
-    ["trees_A_large", "trees_B_large", "trees_A_medium", "trees_B_medium"].forEach((n, i) =>
-        fotos["floresta" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i); });
-    ["hills_A", "hills_B_trees"].forEach((n, i) => fotos["colina" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i * 2); });
-    ["mountain_A", "mountain_C", "mountain_B_grass_trees"].forEach((n, i) => fotos["montanha" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i); });
-    for (const cor of ["red", "blue"]) {
-        for (const nivel of [1, 2, 3, 4])
-            fotos[`capital${nivel}_${cor}`] = () => { por("hex_grass"); for (const [n, dx, dz, k, g] of CAPITAL(cor)[nivel]) por(n, dx, dz, k, g); };
-        for (const casa of [`building_home_A_${cor}`, `building_home_B_${cor}`, `building_windmill_${cor}`, `building_tower_A_${cor}`])
-            fotos["casa_" + casa.replace("building_", "")] = () => { por("hex_grass"); por(casa, 0, 0, 1, 1); };
-    }
-    fotos["casa_market_red"] = () => { por("hex_grass"); por("building_market_red", 0, 0, 1, 1); };
-    fotos["casa_grain"] = () => { por("hex_grass"); por("building_grain", 0, 0, 1, 1); };
-    fotos["andaime"] = () => por("building_scaffolding", 0, 0.02, 0.6);
+    const receitas = todasAsReceitas();
+    const fotos = {};
+    for (const [nome, receita] of Object.entries(receitas)) fotos[nome] = () => montar(receita);
     fotos["cavaleiro"] = () => porCavaleiro();
 
     const resultado = {};
-    for (const [nome, montar] of Object.entries(fotos)) {
+    for (const [nome, montarFoto] of Object.entries(fotos)) {
         limpar();
-        montar();
+        montarFoto();
         sombras.getShadowMap().resetRefreshCounter();
         await scene.whenReadyAsync();
         scene.render(); scene.render();
         resultado[nome] = canvas.toDataURL("image/png");
     }
-    return { medidas: { k: K, largura: LARGURA, altura: ALTURA, ancoraY: ANCORA_Y, inclinacao: INCLINACAO }, fotos: resultado };
+    return {
+        medidas: { k: K, largura: LARGURA, altura: ALTURA, ancoraY: ANCORA_Y, inclinacao: INCLINACAO },
+        fotos: resultado,
+    };
 }
 window.fotografar = fotografar;
 </script>

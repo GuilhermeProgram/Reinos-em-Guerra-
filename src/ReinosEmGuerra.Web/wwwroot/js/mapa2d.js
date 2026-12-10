@@ -1,3 +1,5 @@
+import { receitaDaCelula, casasDasCapitais } from "./receitas.js";
+
 // Mapa de estratégia em 2D, visto de cima e um pouco inclinado.
 // A arte são "fotos" das próprias peças 3D (tools/sprites/fotografar.py), então o 2D tem a mesma cara do 3D.
 // É o modo padrão porque é muito leve: usa o canvas 2D comum (sem placa de vídeo)
@@ -9,7 +11,7 @@ const RAIO = 1.1547, LARG = 2, PASSO_Z = 1.732;  // mesmas medidas do mapa 3D
 const NEVOA = "#151922", MAR = "#4681ad"; // MAR = cor da peça de água nas fotos
 // A câmera das fotos é inclinada: o chão aparece "achatado" na vertical por este fator (cos da inclinação).
 let ACHATA = 1;
-let folha = null, medidas = null, pecas = null;   // folha de imagens das peças
+let folha = null, medidas = null, pecas = null, costa = null;   // folha de imagens das peças e tabela das praias
 const CORES = {
     Agua: "#2c6aa3", Campo: "#a9c25c", Floresta: "#5c9444", Colina: "#c2ab68", Montanha: "#8d8f93",
 };
@@ -63,7 +65,7 @@ async function carregarFolha() {
             fetch(base + "img/mapa-pecas.json").then(r => r.json()),
             new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = base + "img/mapa-pecas.webp"; }),
         ]);
-        medidas = json.medidas; pecas = json.pecas; folha = img;
+        medidas = json.medidas; pecas = json.pecas; costa = json.costa; folha = img;
         ACHATA = Math.cos(medidas.inclinacao);
     } catch (e) { console.warn("mapa 2D sem a folha de peças:", e); }
 }
@@ -195,7 +197,7 @@ function prepararTerreno() {
     ctx.translate(-minX * escala, -minY * escala);
     ctx.scale(escala, escala);
     ctx.lineJoin = "round";
-    casasEmVolta = casasDasCapitais();
+    casasEmVolta = casasDasCapitais(mapa, porPos);
     // de trás para a frente (linha a linha), para as peças da frente cobrirem as de trás
     const ordem = [...mapa.celulas].sort((a, b) => a.r - b.r || a.q - b.q);
     for (const cel of ordem) folha ? pintarPeca(cel) : pintarCelula(cel);
@@ -204,30 +206,7 @@ function prepararTerreno() {
     terrenoPronto = { img, minX, minY, escala };
 }
 
-// sorteio estável por célula (o mesmo do 3D), para a floresta não "piscar" quando redesenha
-function sorteio(q, r, n) { const h = Math.abs(Math.sin(q * 127.1 + r * 311.7) * 43758.5453); return Math.floor((h - Math.floor(h)) * n); }
-const corDaPeca = id => id === 0 ? "red" : "blue";
-
-/** Casas em volta da capital, conforme o nível (igual ao 3D): só plantação numa aldeia, cidade cheia de casas. */
 let casasEmVolta = new Map();
-function casasDasCapitais() {
-    const casas = new Map();
-    for (const reino of mapa.reinos) {
-        const cor = corDaPeca(reino.id), nivel = reino.nivel ?? 4;
-        const opcoes = nivel === 1 ? ["casa_grain"]
-            : nivel === 2 ? ["casa_grain", `casa_home_A_${cor}`]
-            : [`casa_home_A_${cor}`, `casa_home_B_${cor}`, `casa_windmill_${cor}`, "casa_grain", `casa_home_A_${cor}`, cor === "red" ? "casa_market_red" : `casa_tower_A_${cor}`];
-        const vagas = [1, 2, 4, 6][nivel - 1];
-        let i = 0;
-        for (const [dq, dr] of DIR_3D) {
-            if (i >= vagas) break;
-            const c = porPos.get((reino.capitalQ + dq) + "," + (reino.capitalR + dr));
-            if (c && c.dono === reino.id && c.terreno === "Campo") casas.set(c.q + "," + c.r, opcoes[i++ % opcoes.length]);
-        }
-    }
-    return casas;
-}
-const DIR_3D = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 /** Uma célula com a foto da peça 3D. */
 function pintarPeca(cel) {
@@ -235,14 +214,7 @@ function pintarPeca(cel) {
     const vis = cel.vis ?? 2;
     if (vis === 0) { caminhoHex(x, y, RAIO * 1.03); ctx.fillStyle = NEVOA; ctx.fill(); return; }
     const capital = mapa.reinos.find(r => r.capitalQ === cel.q && r.capitalR === cel.r);
-    const chave = cel.q + "," + cel.r;
-    const nome = capital ? `capital${capital.nivel ?? 4}_${corDaPeca(capital.id)}`
-        : casasEmVolta.get(chave)
-        ?? ({ Agua: "agua", Campo: "campo",
-              Floresta: "floresta" + sorteio(cel.q, cel.r, 4),
-              Colina: "colina" + sorteio(cel.r, cel.q, 2),
-              Montanha: "montanha" + sorteio(cel.q, cel.r, 3) })[cel.terreno];
-    peca(nome, x, y);
+    peca(receitaDaCelula(cel, mapa, porPos, casasEmVolta, costa), x, y);
     if (capital?.obra) peca("andaime", x, y);
     if (cel.dono >= 0 && cel.terreno !== "Agua") {
         const reino = mapa.reinos.find(r => r.id === cel.dono);
