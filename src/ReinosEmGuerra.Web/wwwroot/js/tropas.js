@@ -28,7 +28,7 @@ export const TIPOS = {
         roupa: "roupa-armadura.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:Blue": "reino", "escudo:LightWood": "reino", "escudo:DarkWood": "reino-escuro" },
         maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4 }, L: { arq: "escudo.glb", tam: 0.62, escudo: true } },
-        elmo: { arq: "elmo.glb", tam: 0.33, alto: 0.17 },
+        elmo: { arq: "elmo.glb", folga: 1.22, subir: 0.33, recuo: 0, virar: true },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Construtor: {
@@ -248,14 +248,32 @@ export async function montarMolde(scene, pasta, tipo) {
         }
     }
     if (t.elmo) {
+        // o elmo segue a cabeça: mede a cabeça já na pose (com o esqueleto aplicado) e usa o eixo
+        // pescoço -> cabeça como "cima", porque na postura de luta a cabeça fica inclinada
+        const malhaCab = cabecas.filter(m => m.getTotalVertices() > 0);
+        let minC = null, maxC = null;
+        corpo.skeletons[0].prepare(true); // ossos já na pose
+        for (const m of malhaCab) {
+            m.computeWorldMatrix(true);
+            m.refreshBoundingInfo({ applySkeleton: true });
+            const bb = m.getBoundingInfo().boundingBox;
+            minC = minC ? BABYLON.Vector3.Minimize(minC, bb.minimumWorld) : bb.minimumWorld.clone();
+            maxC = maxC ? BABYLON.Vector3.Maximize(maxC, bb.maximumWorld) : bb.maximumWorld.clone();
+            m.refreshBoundingInfo(); // volta à caixa normal
+        }
+        const eixo = pos("Head").subtract(pos("Neck")).normalize();
+        const centro = minC.add(maxC).scale(0.5);
+        // a largura de orelha a orelha decide o tamanho (a barba e o cabelo aumentam a profundidade)
+        const largura = Math.min(maxC.x - minC.x, maxC.z - minC.z), altura = maxC.y - minC.y;
         const { suporte, raiz: r } = await carregarItem(scene, pasta, t.elmo.arq, "elmo", corpo);
         const { min, max } = r.getHierarchyBoundingVectors(true);
-        r.scaling.scaleInPlace(t.elmo.tam / Math.max(max.x - min.x, max.y - min.y, max.z - min.z));
-        const cab = nos.get("Head");
+        r.scaling.scaleInPlace(largura * t.elmo.folga / Math.max(max.x - min.x, max.z - min.z));
+        // frente da cabeça: a frente do corpo, sem a parte que já está no eixo
+        const fz = frente.subtract(eixo.scale(BABYLON.Vector3.Dot(frente, eixo))).normalize().scale(t.elmo.virar ? -1 : 1); // o nasal do elmo fica no -Z do modelo
         suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
-            BABYLON.Vector3.Cross(cima, frente).normalize(), cima, frente);
-        suporte.position = pos("Head").add(V(0, t.elmo.alto, 0)).add(frente.scale(0.02));
-        suporte.setParent(cab);
+            BABYLON.Vector3.Cross(eixo, fz).normalize(), eixo, fz);
+        suporte.position = centro.add(eixo.scale(t.elmo.subir * altura)).add(fz.scale(t.elmo.recuo * largura));
+        suporte.setParent(nos.get("Head"));
     }
     if (!grupos["Sword_Idle"]) pegada.dispose();
 
