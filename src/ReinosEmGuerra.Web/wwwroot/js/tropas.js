@@ -28,7 +28,11 @@ export const TIPOS = {
         roupa: "roupa-armadura.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:Blue": "reino", "escudo:LightWood": "reino", "escudo:DarkWood": "reino-escuro" },
         maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4 }, L: { arq: "escudo.glb", tam: 0.62, escudo: true } },
-        elmo: { arq: "elmo.glb", folga: 1.22, subir: 0.33, recuo: 0, virar: true },
+        // elmo: um para cada cabeça, medido nela.
+        //  modelo: "aberto" (feito por código, rosto à mostra, com nasal) ou "fechado" (elmo do cavaleiro, cobre o rosto)
+        //  folga: quanto é maior que o crânio; cobre: quanto da cabeça ele desce (fração da altura);
+        //  folgaTopo: espaço acima do cabelo; semElmo: cabeças que vão sem elmo (ex.: ["Casual2_Head"])
+        elmo: { modelo: "aberto", arq: "elmo.glb", folga: 1.2, cobre: 0.42, folgaTopo: 0.09, recuo: 0, virar: true, semElmo: [] },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Construtor: {
@@ -128,6 +132,43 @@ function apontar(osso, ponta, alvo) {
     }
     osso.rotationQuaternion = melhor.q;
     osso.computeWorldMatrix(true);
+}
+
+/**
+ * Elmo aberto de metal (cúpula, aro e nasal), já do tamanho do crânio medido.
+ * O "suporte" fica com a base do elmo na origem; y = para cima, z = para a frente do rosto.
+ */
+function elmoAberto(scene, corpo, nome, { largura, fundura, altura, nasal }) {
+    const suporte = new BABYLON.TransformNode(nome, scene);
+    const metal = new BABYLON.PBRMaterial(nome + ":metal", scene);
+    metal.albedoColor = new BABYLON.Color3(0.42, 0.43, 0.45); metal.metallic = 0.85; metal.roughness = 0.42;
+    const escuro = new BABYLON.PBRMaterial(nome + ":aro", scene);
+    escuro.albedoColor = new BABYLON.Color3(0.25, 0.24, 0.23); escuro.metallic = 0.8; escuro.roughness = 0.5;
+    // cúpula um pouco pontuda (como os elmos antigos)
+    const cupula = BABYLON.MeshBuilder.CreateSphere(nome + "_cupula", { diameter: 1, segments: 10, slice: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    cupula.scaling = V(largura, altura * 2, fundura);
+    cupula.material = metal;
+    // aro na testa
+    const aro = BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: 1, thickness: 0.06, tessellation: 20 }, scene);
+    aro.scaling = V(largura * 1.02, 1, fundura * 1.02);
+    aro.position.y = 0.01;
+    aro.material = escuro;
+    // nasal (protege o nariz) e a crista de cima
+    const nas = BABYLON.MeshBuilder.CreateBox(nome + "_nasal", { width: largura * 0.1, height: nasal, depth: largura * 0.05 }, scene);
+    nas.position = V(0, -nasal / 2 + 0.01, fundura / 2 + largura * 0.01);
+    nas.material = escuro;
+    // crista: um friso que segue a curva da cúpula, da testa até a nuca
+    const arco = [];
+    for (let i = 0; i <= 12; i++) {
+        const a = 0.25 + (Math.PI - 0.5) * i / 12;
+        arco.push(V(0, altura * Math.sin(a) + largura * 0.012, fundura / 2 * Math.cos(a)));
+    }
+    const crista = BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: largura * 0.035, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene);
+    crista.material = escuro;
+    for (const m of [cupula, aro, nas, crista]) { m.parent = suporte; m.isPickable = false; corpo.meshes.push(m); }
+    corpo.transformNodes.push(suporte);
+    corpo.materials.push(metal, escuro);
+    return suporte;
 }
 
 /**
@@ -248,32 +289,66 @@ export async function montarMolde(scene, pasta, tipo) {
         }
     }
     if (t.elmo) {
-        // o elmo segue a cabeça: mede a cabeça já na pose (com o esqueleto aplicado) e usa o eixo
-        // pescoço -> cabeça como "cima", porque na postura de luta a cabeça fica inclinada
-        const malhaCab = cabecas.filter(m => m.getTotalVertices() > 0);
-        let minC = null, maxC = null;
+        // um elmo sob medida para cada cabeça: cada pessoa usa o elmo feito para a cabeça dela
         corpo.skeletons[0].prepare(true); // ossos já na pose
-        for (const m of malhaCab) {
-            m.computeWorldMatrix(true);
-            m.refreshBoundingInfo({ applySkeleton: true });
-            const bb = m.getBoundingInfo().boundingBox;
-            minC = minC ? BABYLON.Vector3.Minimize(minC, bb.minimumWorld) : bb.minimumWorld.clone();
-            maxC = maxC ? BABYLON.Vector3.Maximize(maxC, bb.maximumWorld) : bb.maximumWorld.clone();
-            m.refreshBoundingInfo(); // volta à caixa normal
+        const eixo = pos("Head").subtract(pos("Neck")).normalize();           // "cima" da cabeça (inclinada na luta)
+        const fz = frente.subtract(eixo.scale(BABYLON.Vector3.Dot(frente, eixo))).normalize(); // frente do rosto
+        const lat = BABYLON.Vector3.Cross(eixo, fz).normalize();               // de orelha a orelha
+        const baseCab = pos("Head");
+        const porCabeca = new Map();
+        for (const m of cabecas) {
+            const nomeBase = m.name.replace(/_primitive\d+$/, "");
+            if (!porCabeca.has(nomeBase)) porCabeca.set(nomeBase, []);
+            porCabeca.get(nomeBase).push(m);
         }
-        const eixo = pos("Head").subtract(pos("Neck")).normalize();
-        const centro = minC.add(maxC).scale(0.5);
-        // a largura de orelha a orelha decide o tamanho (a barba e o cabelo aumentam a profundidade)
-        const largura = Math.min(maxC.x - minC.x, maxC.z - minC.z), altura = maxC.y - minC.y;
-        const { suporte, raiz: r } = await carregarItem(scene, pasta, t.elmo.arq, "elmo", corpo);
-        const { min, max } = r.getHierarchyBoundingVectors(true);
-        r.scaling.scaleInPlace(largura * t.elmo.folga / Math.max(max.x - min.x, max.z - min.z));
-        // frente da cabeça: a frente do corpo, sem a parte que já está no eixo
-        const fz = frente.subtract(eixo.scale(BABYLON.Vector3.Dot(frente, eixo))).normalize().scale(t.elmo.virar ? -1 : 1); // o nasal do elmo fica no -Z do modelo
-        suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
-            BABYLON.Vector3.Cross(eixo, fz).normalize(), eixo, fz);
-        suporte.position = centro.add(eixo.scale(t.elmo.subir * altura)).add(fz.scale(t.elmo.recuo * largura));
-        suporte.setParent(nos.get("Head"));
+        for (const [nomeBase, malhas] of porCabeca) {
+            // vértices da cabeça já deformados pela pose, em coordenadas do mundo
+            const pts = [];
+            for (const m of malhas) {
+                m.computeWorldMatrix(true);
+                const d = m.getPositionData(true);
+                if (!d) continue;
+                const w = m.getWorldMatrix();
+                for (let k = 0; k < d.length; k += 3) pts.push(BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w));
+            }
+            const cima = pts.map(p => BABYLON.Vector3.Dot(p.subtract(baseCab), eixo));
+            const topo = Math.max(...cima), fundo = Math.min(...cima), alt = topo - fundo;
+            // crânio = parte de cima da cabeça (sem barba, queixo e pescoço)
+            const cranio = pts.filter((p, k) => cima[k] > topo - 0.45 * alt);
+            const faixa = eixoV => { const v = cranio.map(p => BABYLON.Vector3.Dot(p.subtract(baseCab), eixoV)); return [Math.min(...v), Math.max(...v)]; };
+            const [l0, l1] = faixa(lat), [f0, f1] = faixa(fz);
+            const dirZ = fz.scale(t.elmo.virar ? -1 : 1); // a frente do modelo do elmo fechado é o -Z
+            let suporte;
+            if (t.elmo.modelo === "aberto") {
+                // elmo aberto (com nasal), feito aqui do tamanho exato do crânio: o rosto fica à mostra
+                suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
+                    largura: (l1 - l0) * t.elmo.folga, fundura: (f1 - f0) * t.elmo.folga,
+                    altura: alt * (t.elmo.cobre + t.elmo.folgaTopo), nasal: alt * 0.2,
+                });
+                suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
+                    BABYLON.Vector3.Cross(eixo, fz).normalize(), eixo, fz);
+                // a base do elmo fica na testa; a cúpula sobe até passar um pouco do alto da cabeça
+                suporte.position = baseCab
+                    .add(eixo.scale(topo - alt * t.elmo.cobre))
+                    .add(lat.scale((l0 + l1) / 2))
+                    .add(fz.scale((f0 + f1) / 2 + t.elmo.recuo * (f1 - f0)));
+            } else {
+                // elmo fechado (modelo do cavaleiro): cobre a cabeça toda
+                const item = await carregarItem(scene, pasta, t.elmo.arq, "elmo@" + nomeBase, corpo);
+                suporte = item.suporte;
+                const { min, max } = item.raiz.getHierarchyBoundingVectors(true);
+                const k = (l1 - l0) * t.elmo.folga / (max.x - min.x);
+                item.raiz.scaling.scaleInPlace(k);
+                const altElmo = (max.y - min.y) * k;
+                suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
+                    BABYLON.Vector3.Cross(eixo, dirZ).normalize(), eixo, dirZ);
+                suporte.position = baseCab
+                    .add(eixo.scale(topo + t.elmo.folgaTopo * alt - altElmo / 2))
+                    .add(lat.scale((l0 + l1) / 2))
+                    .add(fz.scale((f0 + f1) / 2 + t.elmo.recuo * (f1 - f0)));
+            }
+            suporte.setParent(nos.get("Head"));
+        }
     }
     if (!grupos["Sword_Idle"]) pegada.dispose();
 
@@ -292,6 +367,7 @@ export async function montarMolde(scene, pasta, tipo) {
     corpo.metadata = {
         tipo, escala: ALTURA / Math.max(0.01, max.y - min.y), quantos: t.quantos, poses: t.poses,
         tinta: t.tinta, cabecas: [...new Set(cabecas.map(c => c.name.replace(/_primitive\d+$/, "")))],
+        semElmo: t.elmo?.semElmo ?? [],
     };
     return corpo;
 }
@@ -313,7 +389,7 @@ function corDe(valor, corReino) {
  * Cada pessoa tem um rosto e um tom de pele um pouco diferentes.
  */
 export function criarTropa(scene, molde, nome, corHex, semente = 1) {
-    const { escala, quantos, poses, tinta, cabecas } = molde.metadata;
+    const { escala, quantos, poses, tinta, cabecas, semElmo } = molde.metadata;
     const raiz = new BABYLON.TransformNode(nome, scene);
     const corReino = BABYLON.Color3.FromHexString(corHex);
     const pessoas = [], insts = [];
@@ -331,6 +407,11 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
             m.isPickable = false;
             const base = m.name.replace(/^.*?_\d+_/, "").replace(/_primitive\d+$/, "");
             if (cabeca && cabecas.includes(base)) m.setEnabled(base === cabeca);
+            // elmo: só o feito para a cabeça desta pessoa (e nenhum se ela vai sem elmo)
+            if (m.name.includes("elmo@")) {
+                const dono = m.name.split("elmo@")[1];
+                m.setEnabled(!!cabeca && dono.startsWith(cabeca) && !semElmo.includes(cabeca));
+            }
             const mat = m.material;
             if (!mat) continue;
             const nomeMat = mat.name.replace(/^.*?_\d+_/, "").replace(/^.*?(roupa:|escudo:|espada:|taco:|martelo:|elmo:)/, "$1");
