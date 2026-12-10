@@ -553,12 +553,20 @@
    0,
    3528
   ],
-  "cavaleiro": [
+  "guerreiro_0": [
    240,
    3528
   ],
-  "construtor": [
+  "construtor_0": [
    480,
+   3528
+  ],
+  "guerreiro_1": [
+   720,
+   3528
+  ],
+  "construtor_1": [
+   960,
    3528
   ]
  }

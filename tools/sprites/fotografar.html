@@ -13,6 +13,7 @@
 <script src="lib/babylon/babylonjs.loaders.min.js"></script>
 <script type="module">
 import { todasAsReceitas, criarPecasExtras } from "./js/receitas.js";
+import { montarMolde, criarTropa } from "./js/tropas.js";
 
 // Medidas da foto (o mapa 2D lê as mesmas no JSON gerado)
 const K = 96;                 // pixels por unidade do mundo
@@ -95,11 +96,12 @@ async function fotografar() {
     matG.specularColor = BABYLON.Color3.Black();
     grama.material = matG; grama.setEnabled(false);
 
-    // personagens (pose parada)
-    const personagens = {
-        cavaleiro: await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "cavaleiro.glb", scene),
-        construtor: await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "construtor.glb", scene),
+    // tropas (gente adulta vestida, igual ao mapa 3D)
+    const tropas = {
+        guerreiro: await montarMolde(scene, "modelos/tropas/", "Guerreiro"),
+        construtor: await montarMolde(scene, "modelos/tropas/", "Construtor"),
     };
+    const CORES = ["#c0392b", "#2e6fd1"]; // cor de cada reino (GeradorDeMapa.cs)
 
     let cena = [];
     function limpar() { for (const m of cena) m.dispose(); cena = []; sombras.getShadowMap().renderList.length = 0; }
@@ -127,30 +129,25 @@ async function fotografar() {
         if (receita.grama) porGrama();
         for (const [n, dx, dz, k, g] of receita.pecas) por(n, dx, dz, k, g);
     }
-    function porPersonagem(qual) {
-        const inst = personagens[qual].instantiateModelsToScene(n => "foto_" + n, false);
-        const pai = new BABYLON.TransformNode("cav", scene);
-        for (const r of inst.rootNodes) r.parent = pai;
-        const { min, max } = pai.getHierarchyBoundingVectors(true);
-        pai.scaling.setAll(1.3 / (max.y - min.y));
-        pai.rotation.y = Math.PI + 0.5; // um pouco de lado, para ver a espada e o escudo
-        const idle = inst.animationGroups.find(g => g.name.endsWith("Idle"));
-        inst.animationGroups.forEach(g => g.stop());
-        idle?.start(false); idle?.goToFrame(0); idle?.pause();
-        for (const m of pai.getChildMeshes()) { sombras.addShadowCaster(m); cena.push(m); }
-        const disco = BABYLON.MeshBuilder.CreateDisc("sombra", { radius: 0.34, tessellation: 24 }, scene);
-        disco.rotation.x = Math.PI / 2; disco.position.y = 0.01;
+    function porTropa(qual, dono) {
+        const t = criarTropa(scene, tropas[qual], "foto_" + qual, CORES[dono]);
+        t.raiz.rotation.y = Math.PI + 0.45; // um pouco de lado, para ver a espada e o escudo
+        for (const m of t.raiz.getChildMeshes()) { sombras.addShadowCaster(m); m.receiveShadows = true; }
+        const disco = BABYLON.MeshBuilder.CreateDisc("sombra", { radius: 0.5, tessellation: 24 }, scene);
+        disco.rotation.x = Math.PI / 2; disco.position.y = 0.01; disco.scaling.y = 0.8;
         const mat = new BABYLON.StandardMaterial("sombra", scene);
-        mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.35;
+        mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.3;
         disco.material = mat;
-        cena.push(disco, pai, ...inst.animationGroups);
+        cena.push(disco, mat, { dispose: () => t.dispose() });
     }
 
     const receitas = todasAsReceitas();
     const fotos = {};
     for (const [nome, receita] of Object.entries(receitas)) fotos[nome] = () => montar(receita);
-    fotos["cavaleiro"] = () => porPersonagem("cavaleiro");
-    fotos["construtor"] = () => porPersonagem("construtor");
+    for (const dono of [0, 1]) {
+        fotos["guerreiro_" + dono] = () => porTropa("guerreiro", dono);
+        fotos["construtor_" + dono] = () => porTropa("construtor", dono);
+    }
 
     const resultado = {};
     for (const [nome, montarFoto] of Object.entries(fotos)) {

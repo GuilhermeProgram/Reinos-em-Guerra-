@@ -376,15 +376,15 @@ function pintar() {
         ctx.strokeStyle = "rgba(255, 214, 110, 0.95)"; ctx.lineWidth = 0.06; ctx.stroke();
     }
 
-    // tropas: a foto do cavaleiro em cima de um anel com a cor do reino (dourado quando escolhida)
+    // tropas: a foto do pelotão (ou do construtor) em cima de um anel com a cor do reino (dourado quando escolhida)
     if (folha) {
         const ordem = [...tropas].sort((a, b) => a[1].y - b[1].y);
         for (const [id, tr] of ordem) {
             const cor = id === selecionada ? "#ffd66e" : mapa.reinos.find(r => r.id === tr.dono)?.cor ?? "#c0392b";
             ctx.strokeStyle = cor; ctx.lineWidth = id === selecionada ? 0.09 : 0.07;
             ctx.beginPath(); ctx.ellipse(tr.x, tr.y, 0.5, 0.5 * ACHATA, 0, 0, Math.PI * 2); ctx.stroke();
-            peca(tr.tipo === "Construtor" ? "construtor" : "cavaleiro", tr.x, tr.y);
-            if (tr.ocupada) selo(tr.x + 0.38, tr.y - 1.05, "#d9b46a", "…");
+            peca((tr.tipo === "Construtor" ? "construtor_" : "guerreiro_") + (tr.dono === 0 ? 0 : 1), tr.x, tr.y);
+            if (tr.ocupada) selo(tr.x + 0.42, tr.y - 0.85, "#d9b46a", "…");
         }
         return;
     }

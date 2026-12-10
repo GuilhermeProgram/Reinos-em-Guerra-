@@ -1,4 +1,5 @@
 import { todasAsReceitas, receitaDaCelula, casasDasCapitais, criarPecasExtras } from "./receitas.js";
+import { montarMolde, criarTropa, andar } from "./tropas.js";
 // Mapa de estratégia em hexágonos 3D (Babylon.js).
 // O C# gera o mapa (terreno, reinos, fronteiras) e manda para cá só para desenhar.
 // Peças 3D: KayKit Medieval Hexagon Pack (CC0), juntas em modelos/pecas-mapa.glb.
@@ -8,10 +9,11 @@ const LARG = 2, PASSO_Z = 1.732;   // distância entre centros: 2 na horizontal,
 
 let engine, scene, canvas, dotnet, camera, moldes, desenho = [], destaque, mapaAtual;
 let celular = false, observadores = [], geracao = 0, modo = "fundo";
-const personagens = {};   // tipo -> { molde, escala }
+const personagens = {};   // tipo -> molde da tropa (AssetContainer já vestido)
+let coresDosReinos = new Map(), relogioTropas = null;
 let tabelaCosta = null;
 const receitas = todasAsReceitas();
-const unidades = new Map();   // id -> { raiz, anims, q, r }
+const unidades = new Map();   // id -> { tropa, raiz, q, r, andando }
 let marcasAlcance, anelSelecao;
 
 function base() { return document.baseURI.replace(/[^/]*$/, ""); }
@@ -351,6 +353,7 @@ function desenhar(mapa) {
 
     desenharTerritorios(mapa, porPos);
     criarNuvens(minX, maxX, minZ, maxZ);
+    coresDosReinos = new Map(mapa.reinos.map(r => [r.id, r.cor]));
     sincronizarUnidades(mapa.unidades ?? [], porPos);
 
     mapa.limites = { minX, maxX, minZ, maxZ };
@@ -458,14 +461,15 @@ function configurarToque() {
 // ---------------- Tropas ----------------
 
 async function carregarPersonagens() {
-    for (const [tipo, arquivo] of [["Guerreiro", "cavaleiro.glb"], ["Construtor", "construtor.glb"]]) {
-        const molde = await BABYLON.SceneLoader.LoadAssetContainerAsync(base() + "modelos/", arquivo, scene);
-        // mede o modelo para ele ficar do tamanho certo em cima do hexágono (menor que o castelo)
-        const tmp = molde.instantiateModelsToScene(n => "medida_" + n, false);
-        const { min, max } = tmp.rootNodes[0].getHierarchyBoundingVectors(true);
-        tmp.dispose();
-        personagens[tipo] = { molde, escala: 1.3 / Math.max(0.01, max.y - min.y) };
-    }
+    // gente adulta (Quaternius, CC0) com elmo, espada e escudo; montada uma vez e copiada para cada tropa
+    for (const tipo of ["Guerreiro", "Construtor"])
+        personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
+    // o andar é feito por código: balança pernas e braços de quem está andando
+    let t = 0;
+    relogioTropas = scene.onBeforeRenderObservable.add(() => {
+        t += engine.getDeltaTime() / 1000;
+        for (const u of unidades.values()) if (u.andando || u.balancando) { andar(u.tropa, t, u.andando); u.balancando = u.andando; }
+    });
 }
 
 /** Altura do chão de cada terreno (colina é mais alta que campo). */
@@ -473,10 +477,10 @@ function alturaDo(terreno) { return terreno === "Colina" ? 0.32 : 0; }
 
 function sincronizarUnidades(lista, porPos) {
     const ids = new Set(lista.map(u => u.id));
-    for (const [id, u] of unidades) if (!ids.has(id)) { u.inst.dispose(); unidades.delete(id); }
+    for (const [id, u] of unidades) if (!ids.has(id) || u.tipo !== lista.find(d => d.id === id)?.tipo) { u.tropa.dispose(); unidades.delete(id); }
     for (const dados of lista) {
         let u = unidades.get(dados.id);
-        if (!u) u = criarUnidade(dados.id, dados.tipo);
+        if (!u) u = criarUnidade(dados.id, dados.tipo, dados.dono);
         if (u.andando) continue;
         const cel = porPos.get(dados.q + "," + dados.r);
         u.raiz.position = centro(dados.q, dados.r).add(new BABYLON.Vector3(0, alturaDo(cel?.terreno), 0));
@@ -484,31 +488,21 @@ function sincronizarUnidades(lista, porPos) {
     }
 }
 
-function criarUnidade(id, tipo) {
-    const { molde, escala } = personagens[tipo] ?? personagens.Guerreiro;
-    const inst = molde.instantiateModelsToScene(n => `tropa${id}_${n}`, false);
-    const raiz = new BABYLON.TransformNode("tropa" + id, scene);
-    for (const r of inst.rootNodes) { r.parent = raiz; r.scaling.scaleInPlace(escala); }
+function criarUnidade(id, tipo, dono) {
+    const molde = personagens[tipo] ?? personagens.Guerreiro;
+    const tropa = criarTropa(scene, molde, "tropa" + id, coresDosReinos.get(dono) ?? "#888888");
+    const raiz = tropa.raiz;
     raiz.rotation.y = Math.PI;
     // sombra simples (um disco escuro): a sombra do sol só é calculada para o cenário parado
-    const sombra = BABYLON.MeshBuilder.CreateDisc("sombra" + id, { radius: 0.32, tessellation: 20 }, scene);
+    const sombra = BABYLON.MeshBuilder.CreateDisc("sombra" + id, { radius: 0.5, tessellation: 20 }, scene);
     sombra.rotation.x = Math.PI / 2; sombra.position.y = 0.02; sombra.parent = raiz; sombra.isPickable = false;
+    sombra.scaling.y = 0.8;
     const mat = new BABYLON.StandardMaterial("sombra" + id, scene);
-    mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.35;
+    mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.3;
     sombra.material = mat;
-    for (const m of raiz.getChildMeshes()) m.isPickable = false;
-    const anims = Object.fromEntries(inst.animationGroups.map(g => [g.name.replace(/^tropa\d+_/, ""), g]));
-    const u = { id, inst, raiz, anims, andando: false };
-    tocar(u, "Idle");
+    const u = { id, tipo, tropa, raiz, andando: false };
     unidades.set(id, u);
     return u;
-}
-
-function tocar(u, nome, repetir = true) {
-    for (const g of Object.values(u.anims)) if (g.isPlaying && !g.name.endsWith(nome)) g.stop();
-    const g = Object.values(u.anims).find(a => a.name.endsWith(nome));
-    g?.start(repetir, 1, g.from, g.to);
-    return g;
 }
 
 /** Anda passo a passo pelo caminho (lista de [q, r]); a promessa termina quando chega. */
@@ -517,7 +511,6 @@ export function animarMovimento(id, caminho, terrenos) {
     if (!u || !caminho.length) return Promise.resolve();
     limparAlcance();
     u.andando = true;
-    tocar(u, "Walking_A");
     const pontos = caminho.map(([q, r], i) => centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]), 0)));
     return new Promise(ok => {
         let i = 0, t = 0, de = u.raiz.position.clone();
@@ -534,7 +527,6 @@ export function animarMovimento(id, caminho, terrenos) {
             scene.onBeforeRenderObservable.remove(obs);
             u.andando = false;
             u.q = caminho.at(-1)[0]; u.r = caminho.at(-1)[1];
-            tocar(u, "Idle");
             ok();
         });
     });
@@ -639,4 +631,5 @@ export function parar() {
     engine = scene = moldes = mapaAtual = marcasAlcance = anelSelecao = null; desenho = [];
     unidades.clear();
     for (const k of Object.keys(personagens)) delete personagens[k];
+    relogioTropas = null;
 }
