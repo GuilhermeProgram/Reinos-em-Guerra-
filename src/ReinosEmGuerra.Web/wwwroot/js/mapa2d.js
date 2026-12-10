@@ -186,7 +186,7 @@ function pintarCelula(cel) {
     ctx.strokeStyle = "rgba(0,0,0,0.18)"; ctx.lineWidth = 0.05; ctx.stroke();
 
     const capital = mapa.reinos.find(r => r.capitalQ === cel.q && r.capitalR === cel.r);
-    if (capital) desenharCastelo(x, y, capital.cor);
+    if (capital) desenharCapital(x, y, capital);
     else switch (cel.terreno) {
         case "Floresta": desenharArvores(x, y, cel.q * 7 + cel.r); break;
         case "Colina": desenharColina(x, y); break;
@@ -230,6 +230,43 @@ function desenharMontanha(x, y) {
 function desenharOndas(x, y) {
     ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = 0.05;
     ctx.beginPath(); ctx.moveTo(x - 0.35, y); ctx.quadraticCurveTo(x - 0.17, y - 0.12, x, y); ctx.quadraticCurveTo(x + 0.17, y + 0.12, x + 0.35, y); ctx.stroke();
+}
+
+/** A capital muda de desenho a cada nível; em obra, ganha um andaime. */
+function desenharCapital(x, y, reino) {
+    const cor = reino.cor, nivel = reino.nivel ?? 4;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1.3, 1.3); ctx.translate(-x, -y); // ícones um pouco maiores que o terreno
+    if (nivel === 1) {          // aldeia: tendas em volta da fogueira
+        for (const [dx, dy] of [[-0.42, 0.12], [0.42, 0.18], [0, -0.4]]) desenharTenda(x + dx, y + dy, cor);
+        ctx.fillStyle = "#e8822e"; ctx.beginPath(); ctx.arc(x, y + 0.12, 0.09, 0, Math.PI * 2); ctx.fill();
+    } else if (nivel === 2) {   // vila: casas e poço
+        desenharCasa(x - 0.4, y + 0.2, cor); desenharCasa(x + 0.42, y + 0.24, cor);
+        ctx.fillStyle = "#7d7f86"; ctx.beginPath(); ctx.arc(x, y - 0.38, 0.17, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2c6aa3"; ctx.beginPath(); ctx.arc(x, y - 0.38, 0.09, 0, Math.PI * 2); ctx.fill();
+    } else if (nivel === 3) {   // cidade: igreja, torre e casas
+        desenharCasa(x - 0.42, y + 0.38, cor); desenharCasa(x + 0.05, y + 0.42, cor);
+        ctx.fillStyle = "#e9e1cf"; ctx.fillRect(x - 0.55, y - 0.35, 0.42, 0.42);       // igreja
+        ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x - 0.6, y - 0.35); ctx.lineTo(x - 0.34, y - 0.75); ctx.lineTo(x - 0.08, y - 0.35); ctx.fill();
+        ctx.fillStyle = "#6f7178"; ctx.fillRect(x + 0.25, y - 0.6, 0.3, 0.75);       // torre
+        ctx.fillStyle = cor; ctx.fillRect(x + 0.22, y - 0.68, 0.36, 0.12);
+    } else desenharCastelo(x, y, cor);
+    if (reino.obra) {           // andaime: obra em andamento
+        ctx.strokeStyle = "#c49a5a"; ctx.lineWidth = 0.05; ctx.lineCap = "round";
+        ctx.strokeRect(x - 0.22, y - 0.2, 0.44, 0.44);
+        ctx.beginPath(); ctx.moveTo(x - 0.22, y - 0.2); ctx.lineTo(x + 0.22, y + 0.24); ctx.moveTo(x + 0.22, y - 0.2); ctx.lineTo(x - 0.22, y + 0.24); ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function desenharTenda(x, y, cor) {
+    ctx.fillStyle = "#d9c9a3";
+    ctx.beginPath(); ctx.moveTo(x - 0.24, y + 0.16); ctx.lineTo(x, y - 0.24); ctx.lineTo(x + 0.24, y + 0.16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x - 0.05, y + 0.16); ctx.lineTo(x, y - 0.02); ctx.lineTo(x + 0.05, y + 0.16); ctx.fill();
+}
+
+function desenharCasa(x, y, cor) {
+    ctx.fillStyle = "#e3d6b8"; ctx.fillRect(x - 0.2, y - 0.08, 0.4, 0.28);
+    ctx.fillStyle = cor; ctx.beginPath(); ctx.moveTo(x - 0.26, y - 0.06); ctx.lineTo(x, y - 0.3); ctx.lineTo(x + 0.26, y - 0.06); ctx.fill();
 }
 
 function desenharCastelo(x, y, cor) {

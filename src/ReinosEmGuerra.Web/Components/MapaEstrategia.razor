@@ -57,6 +57,7 @@
 
         <div class="barra-reino" role="status">
             <span class="turno">Turno @partida.Turno</span>
+            <span title="Tamanho da capital">🏠 @partida.Nivel.Nome()@(partida.ObraAtual is { } ob ? $" · obra: {ob.TurnosRestantes} turno{(ob.TurnosRestantes > 1 ? "s" : "")}" : "")</span>
             <span title="Ouro">🪙 @partida.Tesouro.Saldo.Ouro <small>+@_renda.Ouro</small></span>
             <span title="Comida guardada para crescer">🌾 @partida.Crescimento/@partida.ComidaParaCrescer <small>+@_renda.Comida</small></span>
             <span title="Hexágonos do reino">⬢ @partida.Territorio.Count</span>
@@ -95,14 +96,37 @@
                     <h3>Terra desconhecida</h3>
                     <p>O reino ainda não chegou até aqui. Cresça para descobrir.</p>
                 }
+                else if (c.Posicao == partida.Capital)
+                {
+                    <h3>@partida.Nivel.Nome() de @Imperador</h3>
+                    <p>@partida.Nivel.Descricao()</p>
+                    <dl>
+                        <dt>Rende</dt><dd>@TextoRenda(Partida.Rende(c.Terreno) + partida.Nivel.Renda())</dd>
+                        <dt>Visão</dt><dd>@partida.Nivel.Visao() hexágonos</dd>
+                    </dl>
+                    @if (partida.ObraAtual is { } obra)
+                    {
+                        <p class="destaque">Obra para @obra.Para.Nome(): falta@(obra.TurnosRestantes > 1 ? "m" : "") @obra.TurnosRestantes turno@(obra.TurnosRestantes > 1 ? "s" : "").</p>
+                    }
+                    else if (partida.Nivel.Proximo() is { } proximo)
+                    {
+                        <div class="evoluir">
+                            <p><strong>Evoluir para @proximo.Nome()</strong><br />
+                                @proximo.CustoDaObra().Ouro de ouro · @proximo.TurnosDeObra() turnos de obra · reino com @proximo.TerritorioMinimo() hexágonos</p>
+                            @if (partida.PorQueNaoEvolui() is { } motivo)
+                            {
+                                <p class="nota">@motivo</p>
+                            }
+                            <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoEvolui() is not null || _animando)" @onclick="Evoluir">
+                                Começar a obra
+                            </button>
+                        </div>
+                    }
+                }
                 else
                 {
                     <h3>@NomeDoTerreno(c.Terreno)</h3>
                     <p>@DonoDe(partida, c)</p>
-                    @if (c.Posicao == partida.Capital)
-                    {
-                        <p class="destaque">Capital de @Imperador</p>
-                    }
                     <dl>
                         <dt>Rende</dt><dd>@TextoRenda(Partida.Rende(c.Terreno))</dd>
                         <dt>Movimento</dt><dd>@(c.Terreno.EhTerra() ? $"custa {c.Terreno.CustoDeMovimento()}" : "só por barco")</dd>
@@ -121,7 +145,7 @@
         }
         else
         {
-            <p class="hud-dica teclado">Clique no guerreiro para andar · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
+            <p class="hud-dica teclado">Clique no guerreiro para andar · clique na capital para evoluir · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
             <p class="hud-dica toque">Toque no guerreiro para andar · arraste para mover · pinça para zoom</p>
         }
     </div>
@@ -282,6 +306,13 @@
 
     private Task Sair() => AoSair.InvokeAsync();
 
+    /// <summary>Paga a obra da capital; o andaime aparece no mapa na hora.</summary>
+    private async Task Evoluir()
+    {
+        if (_partida is null || Desenho is not { } d || !_partida.Evoluir()) return;
+        await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
+    }
+
     /// <summary>Só o que o desenho precisa, num formato simples para o JavaScript.</summary>
     private object ParaDesenho(bool centralizar)
     {
@@ -300,7 +331,13 @@
                     : c.Dono == 1 ? 1 : -1,
                 vis = partida is null ? 2 : (int)partida.VisibilidadeDe(c.Posicao),
             }),
-            reinos = mapa.Reinos.Select(r => new { id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R }),
+            reinos = mapa.Reinos.Select(r => new
+            {
+                id = r.Id, nome = r.Nome, cor = r.Cor, capitalQ = r.Capital.Q, capitalR = r.Capital.R,
+                // o nosso reino evolui; os invasores (por enquanto) já chegam como vila
+                nivel = r.Id == 0 && partida is not null ? (int)partida.Nivel : (int)NivelDaVila.Vila,
+                obra = r.Id == 0 && partida?.ObraAtual is not null,
+            }),
             unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono }),
         };
     }
@@ -336,13 +373,15 @@
 
     /// <summary>
     /// Toque no mapa: na própria tropa, escolhe ela; num hexágono do alcance, anda até lá;
+    /// tocar de novo na tropa parada na capital abre o painel da capital;
     /// em qualquer outro lugar, mostra as informações do hexágono.
     /// </summary>
     private async Task TocouEm(Hexagono h)
     {
         if (_partida is null || Desenho is not { } d || _animando) return;
 
-        if (_partida.UnidadeEm(h) is { Dono: 0 } tropa)
+        // tropa em cima da capital: o primeiro toque escolhe a tropa, o segundo abre a capital
+        if (_partida.UnidadeEm(h) is { Dono: 0 } tropa && !(h == _partida.Capital && _tropa == tropa))
         {
             _tropa = tropa;
             _selecionada = null;

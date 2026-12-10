@@ -276,6 +276,25 @@ function colocar(nome, pos, giro = 0, escala = 1) {
     m.thinInstanceAdd(matriz, false);
 }
 
+/**
+ * A capital muda de cara a cada nível: tendas (aldeia), casas e poço (vila),
+ * igreja, mercado e torre (cidade) e, por fim, o castelo. Em obra, aparece um andaime.
+ * Cada item: [peça, deslocamento x, deslocamento z, tamanho, giro].
+ */
+function desenharCapital(reino, p) {
+    const cor = reino.id === 0 ? "red" : "blue";
+    const nivel = reino.nivel ?? 4;
+    const pecas = {
+        1: [["tent", -0.5, 0.25, 1.35, 0], ["tent", 0.5, 0.3, 1.3, 2], ["tent", 0.02, -0.52, 1.4, 4]],
+        2: [[`building_home_A_${cor}`, -0.45, 0.32, 0.85, 0], [`building_home_B_${cor}`, 0.48, 0.28, 0.85, 2], [`building_well_${cor}`, 0, -0.45, 0.9, 0]],
+        3: [[`building_church_${cor}`, -0.45, -0.32, 0.72, 3], [cor === "red" ? "building_market_red" : `building_home_B_${cor}`, 0.48, -0.28, 0.72, 3],
+            [`building_home_A_${cor}`, -0.42, 0.45, 0.7, 0], [`building_tower_A_${cor}`, 0.45, 0.45, 0.68, 0]],
+        4: [[`building_castle_${cor}`, 0, 0, 1, 3]],
+    }[nivel];
+    for (const [nome, dx, dz, k, giro] of pecas) colocar(nome, new BABYLON.Vector3(p.x + dx, p.y, p.z + dz), giro, k);
+    if (reino.obra) colocar("building_scaffolding", new BABYLON.Vector3(p.x, p.y, p.z + 0.02), 0, 0.6);
+}
+
 // sorteio estável por célula, para o mapa não "piscar" quando redesenha
 function sorteio(q, r, n) { const h = Math.abs(Math.sin(q * 127.1 + r * 311.7) * 43758.5453); return Math.floor((h - Math.floor(h)) * n); }
 
@@ -286,15 +305,21 @@ function desenhar(mapa) {
     const porPos = new Map(mapa.celulas.map(c => [c.q + "," + c.r, c]));
     const capitais = new Map(mapa.reinos.map(r => [r.capitalQ + "," + r.capitalR, r]));
 
-    // casas em volta de cada capital, nas células de campo do próprio reino
+    // em volta da capital, nas células de campo do reino: só plantações numa aldeia, casas numa vila,
+    // e moinho, mercado e torre quando vira cidade
     const casas = new Map();
     for (const reino of mapa.reinos) {
         const cor = reino.id === 0 ? "red" : "blue";
-        const opcoes = [`building_home_A_${cor}`, `building_home_B_${cor}`, `building_windmill_${cor}`, "building_grain",
-            `building_home_A_${cor}`, cor === "red" ? "building_market_red" : `building_tower_A_${cor}`];
+        const nivel = reino.nivel ?? 4;
+        const opcoes = nivel === 1 ? ["building_grain"]
+            : nivel === 2 ? ["building_grain", `building_home_A_${cor}`]
+            : [`building_home_A_${cor}`, `building_home_B_${cor}`, `building_windmill_${cor}`, "building_grain",
+                `building_home_A_${cor}`, cor === "red" ? "building_market_red" : `building_tower_A_${cor}`];
+        const vagas = [1, 2, 4, 6][nivel - 1];
         const vizinhos = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
         let i = 0;
         for (const [dq, dr] of vizinhos) {
+            if (i >= vagas) break;
             const c = porPos.get((reino.capitalQ + dq) + "," + (reino.capitalR + dr));
             if (c && c.dono === reino.id && c.terreno === "Campo") casas.set(c.q + "," + c.r, opcoes[i++ % opcoes.length]);
         }
@@ -312,7 +337,7 @@ function desenhar(mapa) {
         colocar("hex_grass", p);
         const chave = c.q + "," + c.r;
         const capital = capitais.get(chave);
-        if (capital) { colocar(capital.id === 0 ? "building_castle_red" : "building_castle_blue", p, 3); continue; }
+        if (capital) { desenharCapital(capital, p); continue; }
         if (casas.has(chave)) { colocar(casas.get(chave), p, giro); continue; }
         switch (c.terreno) {
             case "Floresta": colocar(["trees_A_large", "trees_B_large", "trees_A_medium", "trees_B_medium"][sorteio(c.q, c.r, 4)], p, giro); break;

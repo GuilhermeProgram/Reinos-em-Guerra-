@@ -47,6 +47,37 @@ public sealed class Partida
     /// <summary>Comida para ganhar mais um hexágono: quanto maior o reino, mais caro crescer.</summary>
     public int ComidaParaCrescer => 8 + 3 * _territorio.Count;
 
+    /// <summary>O tamanho da capital: começa aldeia e evolui com obras pagas pelo jogador.</summary>
+    public NivelDaVila Nivel { get; private set; } = NivelDaVila.Aldeia;
+
+    /// <summary>A obra em andamento na capital (nula se não há obra).</summary>
+    public Obra? ObraAtual { get; private set; }
+
+    /// <summary>
+    /// Por que a capital não pode evoluir agora (nulo = pode).
+    /// Fica no C# para a tela só mostrar o texto, sem repetir a regra.
+    /// </summary>
+    public string? PorQueNaoEvolui()
+    {
+        if (ObraAtual is not null) return "Já há uma obra em andamento.";
+        if (Nivel.Proximo() is not { } proximo) return "A capital já é um castelo.";
+        if (_territorio.Count < proximo.TerritorioMinimo())
+            return $"O reino precisa de {proximo.TerritorioMinimo()} hexágonos (tem {_territorio.Count}).";
+        if (!Tesouro.Saldo.PodePagar(proximo.CustoDaObra()))
+            return $"Faltam {proximo.CustoDaObra().Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
+    /// <summary>Paga e começa a obra do próximo nível. Devolve falso se não der.</summary>
+    public bool Evoluir()
+    {
+        if (PorQueNaoEvolui() is not null) return false;
+        var proximo = Nivel.Proximo()!.Value;
+        if (!Tesouro.TentarGastar(proximo.CustoDaObra())) return false;
+        ObraAtual = new Obra(proximo, proximo.TurnosDeObra());
+        return true;
+    }
+
     public IReadOnlySet<Hexagono> Territorio => _territorio;
     public IReadOnlyList<string> EventosDoTurno => _eventos;
     public IReadOnlyList<Unidade> Unidades => _unidades;
@@ -80,7 +111,7 @@ public sealed class Partida
 
     /// <summary>O que o território rende por turno.</summary>
     public Recursos RendaPorTurno() =>
-        _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Recursos.Nenhum, (soma, t) => soma + Rende(t));
+        _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t));
 
     public static Recursos Rende(Terreno t) => t switch
     {
@@ -110,6 +141,18 @@ public sealed class Partida
 
         foreach (var u in _unidades) u.NovoTurno();
 
+        // a obra avança um turno; quando acaba, a capital sobe de nível
+        if (ObraAtual is { } obra)
+        {
+            if (obra.TurnosRestantes <= 1)
+            {
+                Nivel = obra.Para;
+                ObraAtual = null;
+                _eventos.Add($"Obra concluída: a capital agora é {Nivel.ComArtigo()}!");
+            }
+            else ObraAtual = obra with { TurnosRestantes = obra.TurnosRestantes - 1 };
+        }
+
         var antes = _explorados.Count;
         Turno++;
         AtualizarVisao();
@@ -137,6 +180,7 @@ public sealed class Partida
         _visiveis.Clear();
         foreach (var c in Mapa.Celulas)
             if (_territorio.Any(t => t.DistanciaAte(c.Posicao) <= AlcanceDaVisao)
+                || Capital.DistanciaAte(c.Posicao) <= Nivel.Visao()
                 || _unidades.Any(u => u.Dono == 0 && u.Posicao.DistanciaAte(c.Posicao) <= u.Visao))
                 _visiveis.Add(c.Posicao);
         _explorados.UnionWith(_visiveis);
