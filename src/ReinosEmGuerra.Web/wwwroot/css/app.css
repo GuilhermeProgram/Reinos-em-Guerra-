@@ -569,6 +569,10 @@ h1 { margin: 0; line-height: 0; }
 .mapa-info .evoluir { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(217, 180, 106, 0.3); }
 .mapa-info .evoluir .botao-principal { width: 100%; box-sizing: border-box; min-width: 0; padding: 10px; margin-top: 4px; }
 .mapa-info .nota { color: var(--texto-suave); font-size: 0.8rem; }
+.mapa-info .recrutar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mapa-info .recrutar button { display: grid; gap: 2px; padding: 8px 6px; font-size: 0.85rem; min-width: 0; }
+.mapa-info .recrutar small { color: var(--texto-suave); font-size: 0.72rem; }
+.mapa-info { max-height: calc(100vh - 200px); overflow-y: auto; }
 
 .mapa-aviso { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 

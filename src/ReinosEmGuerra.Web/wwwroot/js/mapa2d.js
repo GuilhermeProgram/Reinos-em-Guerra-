@@ -100,8 +100,9 @@ function desenhar(dados) {
     for (const u of dados.unidades ?? []) {
         const t = tropas.get(u.id);
         const p = mundo(u.q, u.r);
-        if (!t) tropas.set(u.id, { x: p.x, y: p.y, dono: u.dono });
-        else if (!t.caminho) { t.x = p.x; t.y = p.y; }
+        if (!t) { tropas.set(u.id, { x: p.x, y: p.y, dono: u.dono, tipo: u.tipo, ocupada: u.ocupada }); continue; }
+        t.ocupada = u.ocupada; t.tipo = u.tipo;
+        if (!t.caminho) { t.x = p.x; t.y = p.y; }
     }
     if (dados.centralizar && dados.reinos.length) {
         const c = mundo(dados.reinos[0].capitalQ, dados.reinos[0].capitalR);
@@ -363,6 +364,10 @@ function pintar() {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(t.img, t.minX, t.minY, t.img.width / t.escala, t.img.height / t.escala);
 
+    // lugares de aventura ainda não explorados ganham um selo dourado
+    if (modo === "jogo") for (const c of mapa.celulas)
+        if ((c.local === "caverna" || c.local === "ruina") && (c.vis ?? 2) > 0) { const p = mundo(c.q, c.r); selo(p.x, p.y - 0.95, "#d9b46a", "?"); }
+
     // alcance da tropa escolhida
     for (const [q, r] of alcance) {
         const p = mundo(q, r);
@@ -378,7 +383,8 @@ function pintar() {
             const cor = id === selecionada ? "#ffd66e" : mapa.reinos.find(r => r.id === tr.dono)?.cor ?? "#c0392b";
             ctx.strokeStyle = cor; ctx.lineWidth = id === selecionada ? 0.09 : 0.07;
             ctx.beginPath(); ctx.ellipse(tr.x, tr.y, 0.5, 0.5 * ACHATA, 0, 0, Math.PI * 2); ctx.stroke();
-            peca("cavaleiro", tr.x, tr.y);
+            peca(tr.tipo === "Construtor" ? "construtor" : "cavaleiro", tr.x, tr.y);
+            if (tr.ocupada) selo(tr.x + 0.38, tr.y - 1.05, "#d9b46a", "…");
         }
         return;
     }
@@ -399,6 +405,15 @@ function pintar() {
             ctx.beginPath(); ctx.arc(tr.x, tr.y, 0.6, 0, Math.PI * 2); ctx.stroke();
         }
     }
+}
+
+/** Selo redondo com um sinal (?, …) para chamar a atenção sem tapar o desenho. */
+function selo(x, y, cor, texto) {
+    ctx.fillStyle = "rgba(14,12,10,0.85)";
+    ctx.beginPath(); ctx.arc(x, y, 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 0.05; ctx.strokeStyle = cor; ctx.stroke();
+    ctx.fillStyle = cor; ctx.font = "bold 0.3px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(texto, x, y + 0.01);
 }
 
 // ---------------- Tropas ----------------

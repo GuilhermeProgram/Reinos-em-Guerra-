@@ -19,10 +19,14 @@ public sealed class Partida
     private readonly HashSet<Hexagono> _visiveis = [];
     private readonly List<string> _eventos = [];
     private readonly List<Unidade> _unidades = [];
+    private readonly Dictionary<Hexagono, LocalDeAventura> _locais = [];
+    private readonly Dictionary<Hexagono, int> _casas = [];   // turnos que faltam (0 = pronta)
+    private readonly Random _sorte;
     private int _proximoId = 1;
 
-    public Partida(MapaDoMundo mapa)
+    public Partida(MapaDoMundo mapa, int semente = 0)
     {
+        _sorte = new Random(semente * 7 + 3);
         Mapa = mapa;
         Capital = mapa.Reinos[0].Capital;
         // começa pequeno: só a capital e os vizinhos de terra
@@ -31,10 +35,181 @@ public sealed class Partida
         // o primeiro guerreiro começa ao lado do castelo, pronto para explorar
         var inicio = Capital.Vizinhos().FirstOrDefault(h => mapa.Em(h)?.Terreno == Terreno.Campo, Capital);
         _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, inicio));
+        EspalharAventuras(new Random(semente + 101));
         AtualizarVisao();
     }
 
-    public static Partida Nova(int semente) => new(GeradorDeMapa.Gerar(semente));
+    public static Partida Nova(int semente) => new(GeradorDeMapa.Gerar(semente), semente);
+
+    // ---------------- Aventuras ----------------
+
+    /// <summary>Cavernas (nas colinas) e ruínas (em campos e florestas), longe das capitais e longe umas das outras.</summary>
+    private void EspalharAventuras(Random rnd)
+    {
+        var capitais = Mapa.Reinos.Select(r => r.Capital).ToList();
+        bool Livre(Celula c) => capitais.All(cap => cap.DistanciaAte(c.Posicao) >= 3)
+                                && _locais.Keys.All(l => l.DistanciaAte(c.Posicao) >= 3);
+        void Espalhar(TipoDeLocal tipo, Func<Terreno, bool> ondePode, int quantos)
+        {
+            var candidatas = Mapa.Celulas.Where(c => ondePode(c.Terreno)).OrderBy(_ => rnd.Next()).ToList();
+            foreach (var c in candidatas)
+            {
+                if (_locais.Count(l => l.Value.Tipo == tipo) >= quantos) break;
+                if (Livre(c)) _locais[c.Posicao] = new LocalDeAventura(tipo);
+            }
+        }
+        Espalhar(TipoDeLocal.Caverna, t => t == Terreno.Colina, 4);
+        Espalhar(TipoDeLocal.Ruina, t => t is Terreno.Campo or Terreno.Floresta, 4);
+    }
+
+    public IReadOnlyDictionary<Hexagono, LocalDeAventura> Locais => _locais;
+
+    public string? PorQueNaoExplora(Unidade u)
+    {
+        if (u.Ocupada) return "A tropa já está ocupada.";
+        if (!_locais.TryGetValue(u.Posicao, out var local)) return "Não há nada para explorar aqui.";
+        if (local.Explorado) return $"{local.Nome} já foi explorada.";
+        return null;
+    }
+
+    /// <summary>A tropa entra no local e fica presa alguns turnos; o resultado sai no fim.</summary>
+    public bool Explorar(Unidade u)
+    {
+        if (PorQueNaoExplora(u) is not null) return false;
+        u.Tarefa = new Tarefa(TipoDeTarefa.Explorar, u.Posicao, _locais[u.Posicao].Turnos);
+        u.MovimentoRestante = 0;
+        return true;
+    }
+
+    private void TerminarExploracao(Unidade u, Hexagono onde)
+    {
+        var local = _locais[onde];
+        _locais[onde] = local with { Explorado = true };
+        var sorte = _sorte.Next(100);
+        var lugar = local.Tipo == TipoDeLocal.Caverna ? "na caverna" : "nas ruínas";
+
+        // chances: caverna é mais arriscada e mais rica que as ruínas
+        var (tesouro, monstro, mapa) = local.Tipo == TipoDeLocal.Caverna ? (35, 65, 80) : (40, 52, 82);
+        if (sorte < tesouro)
+        {
+            var ouro = local.Tipo == TipoDeLocal.Caverna ? _sorte.Next(30, 61) : _sorte.Next(20, 41);
+            Tesouro.Receber(new Recursos(ouro, 0));
+            _eventos.Add($"Tesouro {lugar}! O {u.Nome.ToLowerInvariant()} achou {ouro} de ouro.");
+        }
+        else if (sorte < monstro)
+        {
+            var dano = _sorte.Next(4, 9);
+            u.Vida -= dano;
+            if (u.Vida <= 0)
+            {
+                _unidades.Remove(u);
+                _eventos.Add($"Uma criatura vivia {lugar}. O {u.Nome.ToLowerInvariant()} não voltou.");
+            }
+            else _eventos.Add($"Uma criatura atacou {lugar}: o {u.Nome.ToLowerInvariant()} perdeu {dano} de vida, mas escapou.");
+        }
+        else if (sorte < mapa)
+        {
+            foreach (var c in Mapa.Celulas)
+                if (c.Posicao.DistanciaAte(onde) <= 4) _explorados.Add(c.Posicao);
+            _eventos.Add($"Um mapa antigo {lugar} revelou as terras em volta.");
+        }
+        else
+        {
+            var vaga = onde.Vizinhos().Prepend(onde).FirstOrDefault(h => Mapa.Em(h) is { } c && c.Terreno.EhTerra()
+                && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, onde);
+            if (UnidadeEm(vaga) is null)
+            {
+                _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, vaga));
+                _eventos.Add($"Um guerreiro perdido {lugar} se juntou ao reino!");
+            }
+            else _eventos.Add($"Só poeira e ossos {lugar}.");
+        }
+    }
+
+    // ---------------- Castelo: recrutar ----------------
+
+    /// <summary>Quem está sendo treinado no castelo (um por vez).</summary>
+    public Recrutamento? Recrutando { get; private set; }
+
+    public string? PorQueNaoRecruta(TipoDeUnidade tipo)
+    {
+        if (Recrutando is not null) return $"O castelo já está treinando um {Recrutando.Tipo.ToString().ToLowerInvariant()}.";
+        var custo = Custos.Recrutar(tipo);
+        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
+    public bool Recrutar(TipoDeUnidade tipo)
+    {
+        if (PorQueNaoRecruta(tipo) is not null || !Tesouro.TentarGastar(Custos.Recrutar(tipo))) return false;
+        Recrutando = new Recrutamento(tipo, Custos.TurnosParaRecrutar(tipo));
+        return true;
+    }
+
+    // ---------------- Construtor: casas ----------------
+
+    /// <summary>Casa no hexágono: nula = sem casa; 0 = pronta; mais que 0 = turnos de obra que faltam.</summary>
+    public int? CasaEm(Hexagono h) => _casas.TryGetValue(h, out var t) ? t : null;
+
+    public IReadOnlyDictionary<Hexagono, int> Casas => _casas;
+
+    public string? PorQueNaoConstroi(Unidade u)
+    {
+        if (u.Tipo != TipoDeUnidade.Construtor) return "Só o construtor levanta casas.";
+        if (u.Ocupada) return "O construtor já está trabalhando.";
+        if (!_territorio.Contains(u.Posicao)) return "Casas só dentro do reino.";
+        if (u.Posicao == Capital) return "Aqui já é a capital.";
+        if (Mapa.Em(u.Posicao)!.Terreno != Terreno.Campo) return "Casas só em campo aberto.";
+        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma casa aqui.";
+        if (_locais.ContainsKey(u.Posicao)) return "Não dá para construir em cima de uma ruína.";
+        if (!Tesouro.Saldo.PodePagar(Custos.Casa)) return $"Faltam {Custos.Casa.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
+    public bool ConstruirCasa(Unidade u)
+    {
+        if (PorQueNaoConstroi(u) is not null || !Tesouro.TentarGastar(Custos.Casa)) return false;
+        _casas[u.Posicao] = Custos.TurnosDaCasa;
+        u.Tarefa = new Tarefa(TipoDeTarefa.ConstruirCasa, u.Posicao, Custos.TurnosDaCasa);
+        u.MovimentoRestante = 0;
+        return true;
+    }
+
+    /// <summary>Avança os trabalhos das tropas e o treino do castelo (chamado ao passar o turno).</summary>
+    private void AvancarTrabalhos()
+    {
+        foreach (var u in _unidades.ToList())
+        {
+            if (u.Tarefa is not { } t) continue;
+            if (t.TurnosRestantes > 1)
+            {
+                u.Tarefa = t with { TurnosRestantes = t.TurnosRestantes - 1 };
+                if (t.Tipo == TipoDeTarefa.ConstruirCasa) _casas[t.Onde] = t.TurnosRestantes - 1;
+                continue;
+            }
+            u.Tarefa = null;
+            if (t.Tipo == TipoDeTarefa.ConstruirCasa)
+            {
+                _casas[t.Onde] = 0;
+                _eventos.Add("O construtor terminou uma casa: +1 ouro e +1 comida por turno.");
+            }
+            else TerminarExploracao(u, t.Onde);
+        }
+
+        if (Recrutando is { } rec)
+        {
+            if (rec.TurnosRestantes > 1) Recrutando = rec with { TurnosRestantes = rec.TurnosRestantes - 1 };
+            else
+            {
+                Recrutando = null;
+                var vaga = Capital.Vizinhos().Prepend(Capital).FirstOrDefault(h => Mapa.Em(h) is { } c && c.Terreno.EhTerra()
+                    && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, Capital);
+                var nova = new Unidade(_proximoId++, rec.Tipo, dono: 0, vaga);
+                _unidades.Add(nova);
+                _eventos.Add($"Um novo {nova.Nome.ToLowerInvariant()} saiu do castelo.");
+            }
+        }
+    }
 
     public MapaDoMundo Mapa { get; }
     public Hexagono Capital { get; }
@@ -85,7 +260,7 @@ public sealed class Partida
     public Unidade? UnidadeEm(Hexagono h) => _unidades.FirstOrDefault(u => u.Posicao == h);
 
     /// <summary>Hexágonos para onde a tropa ainda pode andar neste turno (sem contar onde ela está).</summary>
-    public IReadOnlyCollection<Hexagono> AlcanceDe(Unidade u) =>
+    public IReadOnlyCollection<Hexagono> AlcanceDe(Unidade u) => u.Ocupada ? [] :
         Caminhos.Alcance(Mapa, u.Posicao, u.MovimentoRestante, h => UnidadeEm(h) is not null)
             .Keys.Where(h => h != u.Posicao).ToList();
 
@@ -95,7 +270,7 @@ public sealed class Partida
     /// </summary>
     public IReadOnlyList<Hexagono>? Mover(Unidade u, Hexagono destino)
     {
-        if (!_unidades.Contains(u)) return null;
+        if (!_unidades.Contains(u) || u.Ocupada) return null;
         var caminho = Caminhos.Ate(Mapa, u.Posicao, destino, u.MovimentoRestante, h => UnidadeEm(h) is not null);
         if (caminho is null) return null;
         u.MovimentoRestante -= caminho.Sum(h => Mapa.Em(h)!.Terreno.CustoDeMovimento());
@@ -111,7 +286,9 @@ public sealed class Partida
 
     /// <summary>O que o território rende por turno.</summary>
     public Recursos RendaPorTurno() =>
-        _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t));
+        _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t))
+        + _casas.Where(c => c.Value == 0 && _territorio.Contains(c.Key))
+                .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCasa);
 
     public static Recursos Rende(Terreno t) => t switch
     {
@@ -139,6 +316,7 @@ public sealed class Partida
         }
         Crescimento = Math.Min(Crescimento, ComidaParaCrescer);
 
+        AvancarTrabalhos();
         foreach (var u in _unidades) u.NovoTurno();
 
         // a obra avança um turno; quando acaba, a capital sobe de nível

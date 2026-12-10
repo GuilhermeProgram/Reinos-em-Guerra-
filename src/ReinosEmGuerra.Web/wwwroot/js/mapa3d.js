@@ -1,4 +1,4 @@
-import { todasAsReceitas, receitaDaCelula, casasDasCapitais } from "./receitas.js";
+import { todasAsReceitas, receitaDaCelula, casasDasCapitais, criarPecasExtras } from "./receitas.js";
 // Mapa de estratégia em hexágonos 3D (Babylon.js).
 // O C# gera o mapa (terreno, reinos, fronteiras) e manda para cá só para desenhar.
 // Peças 3D: KayKit Medieval Hexagon Pack (CC0), juntas em modelos/pecas-mapa.glb.
@@ -8,7 +8,7 @@ const LARG = 2, PASSO_Z = 1.732;   // distância entre centros: 2 na horizontal,
 
 let engine, scene, canvas, dotnet, camera, moldes, desenho = [], destaque, mapaAtual;
 let celular = false, observadores = [], geracao = 0, modo = "fundo";
-let moldeCavaleiro, escalaCavaleiro = 1;
+const personagens = {};   // tipo -> { molde, escala }
 let tabelaCosta = null;
 const receitas = todasAsReceitas();
 const unidades = new Map();   // id -> { raiz, anims, q, r }
@@ -100,7 +100,7 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
 
     try {
         await carregarMoldes();
-        await carregarCavaleiro();
+        await carregarPersonagens();
     } catch (e) { console.error(e); avisar("erro"); return false; }
 
     desenhar(mapa);
@@ -249,6 +249,7 @@ async function carregarMoldes() {
     }
     for (const m of c.meshes) m.setEnabled(false);
     raiz.dispose(false, false);
+    for (const [nome, m] of Object.entries(criarPecasExtras(BABYLON, scene))) { m.isPickable = false; moldes.set(nome, m); }
 
     // névoa: o que o reino ainda não descobriu vira um bloco escuro, mais alto que o terreno
     const nevoa = BABYLON.MeshBuilder.CreateCylinder("nevoa", { diameter: RAIO * 2, height: 1.6, tessellation: 6 }, scene);
@@ -456,13 +457,15 @@ function configurarToque() {
 
 // ---------------- Tropas ----------------
 
-async function carregarCavaleiro() {
-    moldeCavaleiro = await BABYLON.SceneLoader.LoadAssetContainerAsync(base() + "modelos/", "cavaleiro.glb", scene);
-    // mede o modelo para ele ficar do tamanho certo em cima do hexágono (menor que o castelo)
-    const tmp = moldeCavaleiro.instantiateModelsToScene(n => "medida_" + n, false);
-    const { min, max } = tmp.rootNodes[0].getHierarchyBoundingVectors(true);
-    escalaCavaleiro = 1.3 / Math.max(0.01, max.y - min.y);
-    tmp.dispose();
+async function carregarPersonagens() {
+    for (const [tipo, arquivo] of [["Guerreiro", "cavaleiro.glb"], ["Construtor", "construtor.glb"]]) {
+        const molde = await BABYLON.SceneLoader.LoadAssetContainerAsync(base() + "modelos/", arquivo, scene);
+        // mede o modelo para ele ficar do tamanho certo em cima do hexágono (menor que o castelo)
+        const tmp = molde.instantiateModelsToScene(n => "medida_" + n, false);
+        const { min, max } = tmp.rootNodes[0].getHierarchyBoundingVectors(true);
+        tmp.dispose();
+        personagens[tipo] = { molde, escala: 1.3 / Math.max(0.01, max.y - min.y) };
+    }
 }
 
 /** Altura do chão de cada terreno (colina é mais alta que campo). */
@@ -473,7 +476,7 @@ function sincronizarUnidades(lista, porPos) {
     for (const [id, u] of unidades) if (!ids.has(id)) { u.inst.dispose(); unidades.delete(id); }
     for (const dados of lista) {
         let u = unidades.get(dados.id);
-        if (!u) u = criarUnidade(dados.id);
+        if (!u) u = criarUnidade(dados.id, dados.tipo);
         if (u.andando) continue;
         const cel = porPos.get(dados.q + "," + dados.r);
         u.raiz.position = centro(dados.q, dados.r).add(new BABYLON.Vector3(0, alturaDo(cel?.terreno), 0));
@@ -481,10 +484,11 @@ function sincronizarUnidades(lista, porPos) {
     }
 }
 
-function criarUnidade(id) {
-    const inst = moldeCavaleiro.instantiateModelsToScene(n => `tropa${id}_${n}`, false);
+function criarUnidade(id, tipo) {
+    const { molde, escala } = personagens[tipo] ?? personagens.Guerreiro;
+    const inst = molde.instantiateModelsToScene(n => `tropa${id}_${n}`, false);
     const raiz = new BABYLON.TransformNode("tropa" + id, scene);
-    for (const r of inst.rootNodes) { r.parent = raiz; r.scaling.scaleInPlace(escalaCavaleiro); }
+    for (const r of inst.rootNodes) { r.parent = raiz; r.scaling.scaleInPlace(escala); }
     raiz.rotation.y = Math.PI;
     // sombra simples (um disco escuro): a sombra do sol só é calculada para o cenário parado
     const sombra = BABYLON.MeshBuilder.CreateDisc("sombra" + id, { radius: 0.32, tessellation: 20 }, scene);
@@ -632,6 +636,7 @@ export function parar() {
     removeEventListener("resize", redimensionar);
     mostrarMedidor(false);
     engine?.dispose();
-    engine = scene = moldes = mapaAtual = moldeCavaleiro = marcasAlcance = anelSelecao = null; desenho = [];
+    engine = scene = moldes = mapaAtual = marcasAlcance = anelSelecao = null; desenho = [];
     unidades.clear();
+    for (const k of Object.keys(personagens)) delete personagens[k];
 }

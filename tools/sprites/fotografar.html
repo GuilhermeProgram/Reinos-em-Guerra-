@@ -12,7 +12,7 @@
 <script src="lib/babylon/babylon.js"></script>
 <script src="lib/babylon/babylonjs.loaders.min.js"></script>
 <script type="module">
-import { todasAsReceitas } from "./js/receitas.js";
+import { todasAsReceitas, criarPecasExtras } from "./js/receitas.js";
 
 // Medidas da foto (o mapa 2D lê as mesmas no JSON gerado)
 const K = 96;                 // pixels por unidade do mundo
@@ -79,6 +79,7 @@ async function fotografar() {
         moldes.set(no.name, unica);
     }
     for (const m of c.meshes) m.setEnabled(false);
+    for (const [nome, m] of Object.entries(criarPecasExtras(BABYLON, scene))) moldes.set(nome, m);
 
     // altura do topo da grama (a textura fica logo acima)
     const m0 = moldes.get("hex_grass"); m0.refreshBoundingInfo();
@@ -94,8 +95,11 @@ async function fotografar() {
     matG.specularColor = BABYLON.Color3.Black();
     grama.material = matG; grama.setEnabled(false);
 
-    // cavaleiro (pose parada)
-    const cav = await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "cavaleiro.glb", scene);
+    // personagens (pose parada)
+    const personagens = {
+        cavaleiro: await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "cavaleiro.glb", scene),
+        construtor: await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "construtor.glb", scene),
+    };
 
     let cena = [];
     function limpar() { for (const m of cena) m.dispose(); cena = []; sombras.getShadowMap().renderList.length = 0; }
@@ -123,8 +127,8 @@ async function fotografar() {
         if (receita.grama) porGrama();
         for (const [n, dx, dz, k, g] of receita.pecas) por(n, dx, dz, k, g);
     }
-    function porCavaleiro() {
-        const inst = cav.instantiateModelsToScene(n => "foto_" + n, false);
+    function porPersonagem(qual) {
+        const inst = personagens[qual].instantiateModelsToScene(n => "foto_" + n, false);
         const pai = new BABYLON.TransformNode("cav", scene);
         for (const r of inst.rootNodes) r.parent = pai;
         const { min, max } = pai.getHierarchyBoundingVectors(true);
@@ -145,7 +149,8 @@ async function fotografar() {
     const receitas = todasAsReceitas();
     const fotos = {};
     for (const [nome, receita] of Object.entries(receitas)) fotos[nome] = () => montar(receita);
-    fotos["cavaleiro"] = () => porCavaleiro();
+    fotos["cavaleiro"] = () => porPersonagem("cavaleiro");
+    fotos["construtor"] = () => porPersonagem("construtor");
 
     const resultado = {};
     for (const [nome, montarFoto] of Object.entries(fotos)) {

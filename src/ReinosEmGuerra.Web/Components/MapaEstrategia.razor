@@ -89,7 +89,36 @@
                     <dt>Movimento</dt><dd>@tropa.MovimentoRestante de @tropa.MovimentoMaximo</dd>
                     <dt>Vida</dt><dd>@tropa.Vida de @tropa.VidaMaxima</dd>
                 </dl>
-                <p class="nota">@(tropa.MovimentoRestante > 0 ? "Toque num hexágono dourado para andar." : "Sem movimento neste turno. Passe o turno.")</p>
+                @if (tropa.Tarefa is { } tarefa)
+                {
+                    <p class="destaque">@(tarefa.Tipo == TipoDeTarefa.ConstruirCasa ? "Construindo uma casa" : $"Explorando: {partida.Locais[tarefa.Onde].Nome.ToLowerInvariant()}") · falta@(tarefa.TurnosRestantes > 1 ? "m" : "") @tarefa.TurnosRestantes turno@(tarefa.TurnosRestantes > 1 ? "s" : "").</p>
+                }
+                else
+                {
+                    <p class="nota">@(tropa.MovimentoRestante > 0 ? "Toque num hexágono dourado para andar." : "Sem movimento neste turno. Passe o turno.")</p>
+                    @if (partida.Locais.TryGetValue(tropa.Posicao, out var local) && !local.Explorado)
+                    {
+                        <div class="evoluir">
+                            <p><strong>@local.Nome</strong><br />@local.Descricao</p>
+                            <button type="button" class="botao-principal" disabled="@_animando" @onclick="() => Agir(() => partida.Explorar(tropa))">
+                                Explorar (@local.Turnos turnos)
+                            </button>
+                        </div>
+                    }
+                    @if (tropa.Tipo == TipoDeUnidade.Construtor)
+                    {
+                        <div class="evoluir">
+                            <p><strong>Construir casa</strong><br />@Custos.Casa.Ouro de ouro · @Custos.TurnosDaCasa turnos · rende +1 ouro e +1 comida</p>
+                            @if (partida.PorQueNaoConstroi(tropa) is { } motivoCasa)
+                            {
+                                <p class="nota">@motivoCasa</p>
+                            }
+                            <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoConstroi(tropa) is not null || _animando)" @onclick="() => Agir(() => partida.ConstruirCasa(tropa))">
+                                Construir aqui
+                            </button>
+                        </div>
+                    }
+                }
             </aside>
         }
         else if (_selecionada is { } c)
@@ -108,6 +137,26 @@
                         <dt>Rende</dt><dd>@TextoRenda(Partida.Rende(c.Terreno) + partida.Nivel.Renda())</dd>
                         <dt>Visão</dt><dd>@partida.Nivel.Visao() hexágonos</dd>
                     </dl>
+                    <div class="evoluir">
+                        <p><strong>Treinar no castelo</strong></p>
+                        @if (partida.Recrutando is { } rec)
+                        {
+                            <p class="destaque">Treinando um @rec.Tipo.ToString().ToLowerInvariant(): falta@(rec.TurnosRestantes > 1 ? "m" : "") @rec.TurnosRestantes turno@(rec.TurnosRestantes > 1 ? "s" : "").</p>
+                        }
+                        else
+                        {
+                            <div class="recrutar">
+                                @foreach (var tipo in new[] { TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
+                                {
+                                    <button type="button" class="voltar" disabled="@(partida.PorQueNaoRecruta(tipo) is not null || _animando)"
+                                            title="@(partida.PorQueNaoRecruta(tipo) ?? "")" @onclick="() => Agir(() => partida.Recrutar(tipo))">
+                                        @(tipo == TipoDeUnidade.Guerreiro ? "Guerreiro" : "Construtor")
+                                        <small>@Custos.Recrutar(tipo).Ouro ouro · @Custos.TurnosParaRecrutar(tipo) turnos</small>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
                     @if (partida.ObraAtual is { } obra)
                     {
                         <p class="destaque">Obra para @obra.Para.Nome(): falta@(obra.TurnosRestantes > 1 ? "m" : "") @obra.TurnosRestantes turno@(obra.TurnosRestantes > 1 ? "s" : "").</p>
@@ -127,9 +176,18 @@
                         </div>
                     }
                 }
+                else if (partida.Locais.TryGetValue(c.Posicao, out var lugar))
+                {
+                    <h3>@lugar.Nome</h3>
+                    <p>@(lugar.Explorado ? "Já explorada. Não sobrou nada aqui." : lugar.Descricao)</p>
+                    @if (!lugar.Explorado)
+                    {
+                        <p class="nota">Leve uma tropa até aqui e escolha "Explorar". Ela fica @lugar.Turnos turnos lá dentro.</p>
+                    }
+                }
                 else
                 {
-                    <h3>@NomeDoTerreno(c.Terreno)</h3>
+                    <h3>@(partida.CasaEm(c.Posicao) is { } casa ? (casa == 0 ? "Casa" : "Casa em obra") : NomeDoTerreno(c.Terreno))</h3>
                     <p>@DonoDe(partida, c)</p>
                     <dl>
                         <dt>Rende</dt><dd>@TextoRenda(Partida.Rende(c.Terreno))</dd>
@@ -138,7 +196,9 @@
                 }
             </aside>
         }
-        else if (partida.EventosDoTurno.Count > 0)
+
+        @* o que aconteceu no turno fica sempre à vista (tesouro, casa pronta, criatura na caverna...) *@
+        @if (partida.EventosDoTurno.Count > 0)
         {
             <ul class="mapa-eventos" aria-live="polite">
                 @foreach (var e in partida.EventosDoTurno)
@@ -149,7 +209,7 @@
         }
         else
         {
-            <p class="hud-dica teclado">Clique no guerreiro para andar · clique na capital para evoluir · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
+            <p class="hud-dica teclado">Clique numa tropa para andar · na capital para treinar e evoluir · "?" são cavernas e ruínas · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
             <p class="hud-dica toque">Toque no guerreiro para andar · arraste para mover · pinça para zoom</p>
         }
     </div>
@@ -304,11 +364,20 @@
         _partida.PassarTurno();
         _renda = _partida.RendaPorTurno();
         _selecionada = null;
+        if (_tropa is not null && !_partida.Unidades.Contains(_tropa)) _tropa = null; // não voltou da caverna
         await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
         if (_tropa is not null) await MostrarAlcance(_tropa); // movimento renovado
     }
 
     private Task Sair() => AoSair.InvokeAsync();
+
+    /// <summary>Uma ação do jogo (recrutar, construir, explorar): roda a regra e redesenha o mapa.</summary>
+    private async Task Agir(Func<bool> acao)
+    {
+        if (_partida is null || Desenho is not { } d || !acao()) return;
+        await d.InvokeVoidAsync("redesenhar", ParaDesenho(centralizar: false));
+        if (_tropa is { } t) { if (t.Ocupada) await d.InvokeVoidAsync("limparAlcance"); else await MostrarAlcance(t); }
+    }
 
     /// <summary>Paga a obra da capital; o andaime aparece no mapa na hora.</summary>
     private async Task Evoluir()
@@ -334,6 +403,9 @@
                     : partida.Territorio.Contains(c.Posicao) ? 0
                     : c.Dono == 1 ? 1 : -1,
                 vis = partida is null ? 2 : (int)partida.VisibilidadeDe(c.Posicao),
+                local = partida is not null && partida.Locais.TryGetValue(c.Posicao, out var l)
+                    ? (l.Tipo == TipoDeLocal.Caverna ? "caverna" : "ruina") + (l.Explorado ? "_vazia" : "") : null,
+                casa = partida?.CasaEm(c.Posicao) switch { null => 0, 0 => 2, _ => 1 },
             }),
             reinos = mapa.Reinos.Select(r => new
             {
@@ -341,8 +413,9 @@
                 // o nosso reino evolui; os invasores (por enquanto) já chegam como vila
                 nivel = r.Id == 0 && partida is not null ? (int)partida.Nivel : (int)NivelDaVila.Vila,
                 obra = r.Id == 0 && partida?.ObraAtual is not null,
+                casasManuais = r.Id == 0 && partida is not null,   // no nosso reino, casa é com o construtor
             }),
-            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono }),
+            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono, tipo = u.Tipo.ToString(), ocupada = u.Ocupada }),
         };
     }
 

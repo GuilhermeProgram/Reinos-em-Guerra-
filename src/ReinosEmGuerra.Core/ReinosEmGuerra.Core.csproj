@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- os testes podem montar situações (ex.: pôr uma tropa num lugar) sem expor isso ao jogo -->
+    <InternalsVisibleTo Include="ReinosEmGuerra.Core.Tests" />
+  </ItemGroup>
+
 </Project>

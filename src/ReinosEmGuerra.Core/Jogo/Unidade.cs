@@ -2,11 +2,17 @@ using ReinosEmGuerra.Core.Mapa;
 
 namespace ReinosEmGuerra.Core.Jogo;
 
-public enum TipoDeUnidade { Guerreiro }
+public enum TipoDeUnidade { Guerreiro, Construtor }
+
+public enum TipoDeTarefa { ConstruirCasa, Explorar }
+
+/// <summary>Um trabalho que prende a tropa por alguns turnos (obra, exploração de caverna...).</summary>
+public sealed record Tarefa(TipoDeTarefa Tipo, Hexagono Onde, int TurnosRestantes);
 
 /// <summary>
 /// Uma tropa no mapa. Andar e atacar são ações "avulsas" da própria tropa:
 /// ela gasta só os pontos de movimento do turno, não recursos do reino.
+/// Já construir e explorar prendem a tropa por turnos (ver <see cref="Tarefa"/>).
 /// </summary>
 public sealed class Unidade
 {
@@ -25,16 +31,26 @@ public sealed class Unidade
     public int Dono { get; }
     public Hexagono Posicao { get; internal set; }
 
-    public int MovimentoMaximo => Tipo switch { TipoDeUnidade.Guerreiro => 2, _ => 1 };
+    public int MovimentoMaximo => 2;
     public int MovimentoRestante { get; internal set; }
 
-    public int VidaMaxima => Tipo switch { TipoDeUnidade.Guerreiro => 10, _ => 5 };
+    public int VidaMaxima => Tipo switch { TipoDeUnidade.Guerreiro => 10, _ => 6 };
     public int Vida { get; internal set; }
 
     /// <summary>Quantos hexágonos em volta a tropa enxerga (é ela quem explora o escuro).</summary>
     public int Visao => 1;
 
-    public string Nome => Tipo switch { TipoDeUnidade.Guerreiro => "Guerreiro", _ => Tipo.ToString() };
+    public string Nome => Tipo switch
+    {
+        TipoDeUnidade.Guerreiro => "Guerreiro",
+        TipoDeUnidade.Construtor => "Construtor",
+        _ => Tipo.ToString(),
+    };
 
-    internal void NovoTurno() => MovimentoRestante = MovimentoMaximo;
+    /// <summary>O que a tropa está fazendo (nula = livre para andar).</summary>
+    public Tarefa? Tarefa { get; internal set; }
+
+    public bool Ocupada => Tarefa is not null;
+
+    internal void NovoTurno() => MovimentoRestante = Ocupada ? 0 : MovimentoMaximo;
 }
