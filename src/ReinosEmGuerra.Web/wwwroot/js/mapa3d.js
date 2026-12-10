@@ -88,6 +88,12 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     ip.contrast = 1.08;
     ip.vignetteEnabled = true;
     ip.vignetteWeight = 1.4;
+    // cores um pouco menos "de brinquedo" (o mesmo ajuste das fotos do mapa 2D)
+    const curvas = new BABYLON.ColorCurves();
+    curvas.globalSaturation = -28;
+    curvas.shadowsHue = 220; curvas.shadowsDensity = 12; curvas.shadowsSaturation = 20;
+    ip.colorCurvesEnabled = true;
+    ip.colorCurves = curvas;
 
     try {
         await carregarMoldes();

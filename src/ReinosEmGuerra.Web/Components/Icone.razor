@@ -1,0 +1,37 @@
+@*
+    Ícones do HUD desenhados em SVG (no lugar de emojis, que mudam de cara em cada sistema
+    e deixam o jogo com aparência genérica). Traço fino, na cor do texto.
+*@
+<svg class="icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"
+     fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    @switch (Nome)
+    {
+        case "ouro":
+            <ellipse cx="12" cy="7" rx="7" ry="3" />
+            <path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7" />
+            <path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" />
+            break;
+        case "comida":
+            <path d="M12 21V8" />
+            <path d="M12 8c-2.5 0-4-1.8-4-4 2.5 0 4 1.8 4 4zM12 8c2.5 0 4-1.8 4-4-2.5 0-4 1.8-4 4z" />
+            <path d="M12 13c-2.5 0-4-1.8-4-4 2.5 0 4 1.8 4 4zM12 13c2.5 0 4-1.8 4-4-2.5 0-4 1.8-4 4z" />
+            <path d="M12 18c-2.5 0-4-1.8-4-4 2.5 0 4 1.8 4 4zM12 18c2.5 0 4-1.8 4-4-2.5 0-4 1.8-4 4z" />
+            break;
+        case "territorio":
+            <path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" />
+            <path d="M12 7.5l3.9 2.25v4.5L12 16.5l-3.9-2.25v-4.5z" />
+            break;
+        case "capital":
+            <path d="M4 21V10l4-3 4 3 4-3 4 3v11z" />
+            <path d="M10 21v-5h4v5" />
+            <path d="M8 7V3l3 1.2L8 5.4" />
+            break;
+        case "obra":
+            <path d="M4 21V5M20 21V5M4 9h16M4 15h16M4 9l16 6M20 9L4 15" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = "";
+}

@@ -1,11 +1,15 @@
-// Mapa de estratégia em 2D, visto de cima (como a "visão estratégica" do Civilization VI).
+// Mapa de estratégia em 2D, visto de cima e um pouco inclinado.
+// A arte são "fotos" das próprias peças 3D (tools/sprites/fotografar.py), então o 2D tem a mesma cara do 3D.
 // É o modo padrão porque é muito leve: usa o canvas 2D comum (sem placa de vídeo)
 // e só redesenha quando algo muda (arrastar, zoom, tropa andando, novo turno).
 // Tem as mesmas funções do mapa3d.js, então o C# troca um pelo outro sem mudar nada.
 
 const RAIO = 1.1547, LARG = 2, PASSO_Z = 1.732;  // mesmas medidas do mapa 3D
 
-const NEVOA = "#151922", MAR = "#1f5a8f";
+const NEVOA = "#151922", MAR = "#4681ad"; // MAR = cor da peça de água nas fotos
+// A câmera das fotos é inclinada: o chão aparece "achatado" na vertical por este fator (cos da inclinação).
+let ACHATA = 1;
+let folha = null, medidas = null, pecas = null;   // folha de imagens das peças
 const CORES = {
     Agua: "#2c6aa3", Campo: "#a9c25c", Floresta: "#5c9444", Colina: "#c2ab68", Montanha: "#8d8f93",
 };
@@ -19,10 +23,10 @@ let terrenoPronto = null;                     // camada do terreno já desenhada
 
 function avisar(evento, valor) { dotnet?.invokeMethodAsync("EventoMapa", evento, valor ?? ""); }
 
-function mundo(q, r) { return { x: LARG * (q + r / 2), y: PASSO_Z * r }; }
+function mundo(q, r) { return { x: LARG * (q + r / 2), y: PASSO_Z * r * ACHATA }; }
 
 function hexDoPonto(x, y) {
-    const r = y / PASSO_Z, q = x / LARG - r / 2, s = -q - r;
+    const r = y / (PASSO_Z * ACHATA), q = x / LARG - r / 2, s = -q - r;
     let rq = Math.round(q), rr = Math.round(r), rs = Math.round(s);
     const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs - s);
     if (dq > dr && dq > ds) rq = -rr - rs; else if (dr > ds) rr = -rq - rs;
@@ -38,6 +42,7 @@ export async function iniciar(canvasId, dotnetRef, dados) {
     dotnet = dotnetRef;
     ctx = canvas.getContext("2d");
     vivo = true; pausado = false;
+    await carregarFolha();
     // ajuda a depurar pelo console: posição na tela de um hexágono
     globalThis.__mapa2d = { naTela: (q, r) => { const p = mundo(q, r); return { x: (p.x - cam.x) * cam.zoom + canvas.clientWidth / 2, y: (p.y - cam.y) * cam.zoom + canvas.clientHeight / 2 }; }, tropas, mapa: () => mapa };
     redimensionar();
@@ -46,6 +51,30 @@ export async function iniciar(canvasId, dotnetRef, dados) {
     desenhar(dados);
     definirModo(modo);
     avisar("carregado2d");
+    return true;
+}
+
+/** Baixa a folha de imagens das peças (uma vez). Se falhar, o mapa usa o desenho simples. */
+async function carregarFolha() {
+    if (folha) return;
+    try {
+        const base = document.baseURI.replace(/[^/]*$/, "");
+        const [json, img] = await Promise.all([
+            fetch(base + "img/mapa-pecas.json").then(r => r.json()),
+            new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = base + "img/mapa-pecas.webp"; }),
+        ]);
+        medidas = json.medidas; pecas = json.pecas; folha = img;
+        ACHATA = Math.cos(medidas.inclinacao);
+    } catch (e) { console.warn("mapa 2D sem a folha de peças:", e); }
+}
+
+/** Desenha uma peça com o centro do hexágono em (x, y); "tamanho" em unidades por pixel da foto. */
+function peca(nome, x, y, tamanho = 1) {
+    const pos = pecas?.[nome];
+    if (!pos) return false;
+    const k = tamanho / medidas.k;
+    ctx.drawImage(folha, pos[0], pos[1], medidas.largura, medidas.altura,
+        x - medidas.largura / 2 * k, y - medidas.ancoraY * k, medidas.largura * k, medidas.altura * k);
     return true;
 }
 
@@ -147,7 +176,7 @@ function caminhoHex(x, y, raio) {
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
         const a = Math.PI / 180 * (60 * i - 90); // ponta para cima, igual às peças 3D
-        const px = x + raio * Math.cos(a), py = y + raio * Math.sin(a);
+        const px = x + raio * Math.cos(a), py = y + raio * Math.sin(a) * ACHATA;
         i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
     }
     ctx.closePath();
@@ -156,7 +185,7 @@ function caminhoHex(x, y, raio) {
 /** O terreno (a parte pesada) é desenhado uma vez numa imagem e só reaproveitado ao arrastar. */
 function prepararTerreno() {
     const xs = mapa.celulas.map(c => mundo(c.q, c.r).x), ys = mapa.celulas.map(c => mundo(c.q, c.r).y);
-    const minX = Math.min(...xs) - 2, minY = Math.min(...ys) - 2;
+    const minX = Math.min(...xs) - 2, minY = Math.min(...ys) - 3.5; // espaço em cima para torres e montanhas
     const escala = 48; // pixels por unidade na imagem guardada
     const img = document.createElement("canvas");
     img.width = (Math.max(...xs) - minX + 2) * escala;
@@ -166,10 +195,60 @@ function prepararTerreno() {
     ctx.translate(-minX * escala, -minY * escala);
     ctx.scale(escala, escala);
     ctx.lineJoin = "round";
-    for (const cel of mapa.celulas) pintarCelula(cel);
+    casasEmVolta = casasDasCapitais();
+    // de trás para a frente (linha a linha), para as peças da frente cobrirem as de trás
+    const ordem = [...mapa.celulas].sort((a, b) => a.r - b.r || a.q - b.q);
+    for (const cel of ordem) folha ? pintarPeca(cel) : pintarCelula(cel);
     for (const reino of mapa.reinos) pintarFronteira(reino);
     ctx = salvo;
     terrenoPronto = { img, minX, minY, escala };
+}
+
+// sorteio estável por célula (o mesmo do 3D), para a floresta não "piscar" quando redesenha
+function sorteio(q, r, n) { const h = Math.abs(Math.sin(q * 127.1 + r * 311.7) * 43758.5453); return Math.floor((h - Math.floor(h)) * n); }
+const corDaPeca = id => id === 0 ? "red" : "blue";
+
+/** Casas em volta da capital, conforme o nível (igual ao 3D): só plantação numa aldeia, cidade cheia de casas. */
+let casasEmVolta = new Map();
+function casasDasCapitais() {
+    const casas = new Map();
+    for (const reino of mapa.reinos) {
+        const cor = corDaPeca(reino.id), nivel = reino.nivel ?? 4;
+        const opcoes = nivel === 1 ? ["casa_grain"]
+            : nivel === 2 ? ["casa_grain", `casa_home_A_${cor}`]
+            : [`casa_home_A_${cor}`, `casa_home_B_${cor}`, `casa_windmill_${cor}`, "casa_grain", `casa_home_A_${cor}`, cor === "red" ? "casa_market_red" : `casa_tower_A_${cor}`];
+        const vagas = [1, 2, 4, 6][nivel - 1];
+        let i = 0;
+        for (const [dq, dr] of DIR_3D) {
+            if (i >= vagas) break;
+            const c = porPos.get((reino.capitalQ + dq) + "," + (reino.capitalR + dr));
+            if (c && c.dono === reino.id && c.terreno === "Campo") casas.set(c.q + "," + c.r, opcoes[i++ % opcoes.length]);
+        }
+    }
+    return casas;
+}
+const DIR_3D = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+/** Uma célula com a foto da peça 3D. */
+function pintarPeca(cel) {
+    const { x, y } = mundo(cel.q, cel.r);
+    const vis = cel.vis ?? 2;
+    if (vis === 0) { caminhoHex(x, y, RAIO * 1.03); ctx.fillStyle = NEVOA; ctx.fill(); return; }
+    const capital = mapa.reinos.find(r => r.capitalQ === cel.q && r.capitalR === cel.r);
+    const chave = cel.q + "," + cel.r;
+    const nome = capital ? `capital${capital.nivel ?? 4}_${corDaPeca(capital.id)}`
+        : casasEmVolta.get(chave)
+        ?? ({ Agua: "agua", Campo: "campo",
+              Floresta: "floresta" + sorteio(cel.q, cel.r, 4),
+              Colina: "colina" + sorteio(cel.r, cel.q, 2),
+              Montanha: "montanha" + sorteio(cel.q, cel.r, 3) })[cel.terreno];
+    peca(nome, x, y);
+    if (capital?.obra) peca("andaime", x, y);
+    if (cel.dono >= 0 && cel.terreno !== "Agua") {
+        const reino = mapa.reinos.find(r => r.id === cel.dono);
+        caminhoHex(x, y, RAIO * 0.98); ctx.fillStyle = (reino?.cor ?? "#fff") + "1c"; ctx.fill();
+    }
+    if (vis === 1) { caminhoHex(x, y, RAIO * 1.01); ctx.fillStyle = "rgba(10,12,18,0.5)"; ctx.fill(); }
 }
 
 function pintarCelula(cel) {
@@ -288,7 +367,7 @@ function pintarFronteira(reino) {
             if (viz && viz.dono === reino.id && (viz.vis ?? 2) !== 0) continue;
             // lado do hexágono virado para esse vizinho
             const a1 = Math.PI / 180 * (60 * LADO[i] - 90), a2 = a1 + Math.PI / 3, k = RAIO * 0.88;
-            ctx.beginPath(); ctx.moveTo(x + k * Math.cos(a1), y + k * Math.sin(a1)); ctx.lineTo(x + k * Math.cos(a2), y + k * Math.sin(a2)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x + k * Math.cos(a1), y + k * Math.sin(a1) * ACHATA); ctx.lineTo(x + k * Math.cos(a2), y + k * Math.sin(a2) * ACHATA); ctx.stroke();
         }
     }
     ctx.setLineDash([]);
@@ -315,12 +394,23 @@ function pintar() {
     // alcance da tropa escolhida
     for (const [q, r] of alcance) {
         const p = mundo(q, r);
-        caminhoHex(p.x, p.y, RAIO * 0.8);
-        ctx.fillStyle = "rgba(255, 214, 110, 0.35)"; ctx.fill();
-        ctx.strokeStyle = "rgba(255, 214, 110, 0.9)"; ctx.lineWidth = 0.05; ctx.stroke();
+        caminhoHex(p.x, p.y, RAIO * 0.82);
+        ctx.fillStyle = "rgba(255, 214, 110, 0.16)"; ctx.fill();
+        ctx.strokeStyle = "rgba(255, 214, 110, 0.95)"; ctx.lineWidth = 0.06; ctx.stroke();
     }
 
-    // tropas: ficha redonda com a cor do reino e uma espada
+    // tropas: a foto do cavaleiro em cima de um anel com a cor do reino (dourado quando escolhida)
+    if (folha) {
+        const ordem = [...tropas].sort((a, b) => a[1].y - b[1].y);
+        for (const [id, tr] of ordem) {
+            const cor = id === selecionada ? "#ffd66e" : mapa.reinos.find(r => r.id === tr.dono)?.cor ?? "#c0392b";
+            ctx.strokeStyle = cor; ctx.lineWidth = id === selecionada ? 0.09 : 0.07;
+            ctx.beginPath(); ctx.ellipse(tr.x, tr.y, 0.5, 0.5 * ACHATA, 0, 0, Math.PI * 2); ctx.stroke();
+            peca("cavaleiro", tr.x, tr.y);
+        }
+        return;
+    }
+    // sem a folha de peças: ficha redonda com a cor do reino e uma espada
     for (const [id, tr] of tropas) {
         const cor = mapa.reinos.find(r => r.id === tr.dono)?.cor ?? "#c0392b";
         ctx.fillStyle = "rgba(0,0,0,0.35)";

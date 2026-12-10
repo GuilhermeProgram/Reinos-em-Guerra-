@@ -57,10 +57,14 @@
 
         <div class="barra-reino" role="status">
             <span class="turno">Turno @partida.Turno</span>
-            <span title="Tamanho da capital">🏠 @partida.Nivel.Nome()@(partida.ObraAtual is { } ob ? $" · obra: {ob.TurnosRestantes} turno{(ob.TurnosRestantes > 1 ? "s" : "")}" : "")</span>
-            <span title="Ouro">🪙 @partida.Tesouro.Saldo.Ouro <small>+@_renda.Ouro</small></span>
-            <span title="Comida guardada para crescer">🌾 @partida.Crescimento/@partida.ComidaParaCrescer <small>+@_renda.Comida</small></span>
-            <span title="Hexágonos do reino">⬢ @partida.Territorio.Count</span>
+            <span title="Tamanho da capital"><Icone Nome="capital" /> @partida.Nivel.Nome()</span>
+            @if (partida.ObraAtual is { } ob)
+            {
+                <span title="Obra em andamento" class="obra"><Icone Nome="obra" /> @ob.Para.Nome() em @ob.TurnosRestantes turno@(ob.TurnosRestantes > 1 ? "s" : "")</span>
+            }
+            <span title="Ouro"><Icone Nome="ouro" /> @partida.Tesouro.Saldo.Ouro <small>+@_renda.Ouro</small></span>
+            <span title="Comida guardada para crescer"><Icone Nome="comida" /> @partida.Crescimento/@partida.ComidaParaCrescer <small>+@_renda.Comida</small></span>
+            <span title="Hexágonos do reino"><Icone Nome="territorio" /> @partida.Territorio.Count</span>
         </div>
 
         <button type="button" class="voltar botao-visao" @onclick="AlternarVisao" disabled="@(_animando || (_em3D && !_pronto3d))"

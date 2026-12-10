@@ -519,6 +519,9 @@ h1 { margin: 0; line-height: 0; }
 
 .barra-reino .turno { font-family: var(--titulo); color: var(--ouro-forte); letter-spacing: 0.08em; }
 .barra-reino small { color: #9fd08a; }
+.barra-reino > span { display: inline-flex; align-items: center; gap: 6px; }
+.barra-reino .icone { color: var(--ouro, #c9a45c); flex: none; }
+.barra-reino .obra { color: #d9b46a; }
 
 .passar-turno {
     position: fixed;

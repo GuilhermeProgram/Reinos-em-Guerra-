@@ -1,0 +1,135 @@
+{
+ "medidas": {
+  "k": 96,
+  "largura": 240,
+  "altura": 392,
+  "ancoraY": 255,
+  "inclinacao": 0.6
+ },
+ "pecas": {
+  "campo": [
+   0,
+   0
+  ],
+  "agua": [
+   240,
+   0
+  ],
+  "floresta0": [
+   480,
+   0
+  ],
+  "floresta1": [
+   720,
+   0
+  ],
+  "floresta2": [
+   960,
+   0
+  ],
+  "floresta3": [
+   1200,
+   0
+  ],
+  "colina0": [
+   1440,
+   0
+  ],
+  "colina1": [
+   1680,
+   0
+  ],
+  "montanha0": [
+   0,
+   392
+  ],
+  "montanha1": [
+   240,
+   392
+  ],
+  "montanha2": [
+   480,
+   392
+  ],
+  "capital1_red": [
+   720,
+   392
+  ],
+  "capital2_red": [
+   960,
+   392
+  ],
+  "capital3_red": [
+   1200,
+   392
+  ],
+  "capital4_red": [
+   1440,
+   392
+  ],
+  "casa_home_A_red": [
+   1680,
+   392
+  ],
+  "casa_home_B_red": [
+   0,
+   784
+  ],
+  "casa_windmill_red": [
+   240,
+   784
+  ],
+  "casa_tower_A_red": [
+   480,
+   784
+  ],
+  "capital1_blue": [
+   720,
+   784
+  ],
+  "capital2_blue": [
+   960,
+   784
+  ],
+  "capital3_blue": [
+   1200,
+   784
+  ],
+  "capital4_blue": [
+   1440,
+   784
+  ],
+  "casa_home_A_blue": [
+   1680,
+   784
+  ],
+  "casa_home_B_blue": [
+   0,
+   1176
+  ],
+  "casa_windmill_blue": [
+   240,
+   1176
+  ],
+  "casa_tower_A_blue": [
+   480,
+   1176
+  ],
+  "casa_market_red": [
+   720,
+   1176
+  ],
+  "casa_grain": [
+   960,
+   1176
+  ],
+  "andaime": [
+   1200,
+   1176
+  ],
+  "cavaleiro": [
+   1440,
+   1176
+  ]
+ }
+}

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!--
+  "Fotografa" as peças 3D do mapa (KayKit, CC0) vistas do alto, uma a uma, com a mesma luz do jogo.
+  O resultado vira a folha de imagens do mapa 2D: o 2D fica com a mesma arte do 3D,
+  mas sem precisar de placa de vídeo na hora de jogar.
+  Uso: tools/sprites/fotografar.py (copia esta página para o site publicado e roda num navegador sem tela).
+-->
+<html lang="pt-BR">
+<head><meta charset="utf-8" /><title>Fotografar peças</title></head>
+<body style="margin:0;background:transparent">
+<canvas id="c" width="240" height="392"></canvas>
+<script src="lib/babylon/babylon.js"></script>
+<script src="lib/babylon/babylonjs.loaders.min.js"></script>
+<script>
+// Medidas da foto (o mapa 2D lê as mesmas no JSON gerado)
+const K = 96;                 // pixels por unidade do mundo
+const LARGURA = 240, ALTURA = 392;
+const ANCORA_Y = 255;         // linha (em pixels) onde fica o centro do hexágono
+const INCLINACAO = 0.6;       // ângulo da câmera a partir da vertical (radianos)
+const RAIO = 1.1547;
+
+async function fotografar() {
+    const canvas = document.getElementById("c");
+    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
+    const scene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+    scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+    scene.imageProcessingConfiguration.toneMappingEnabled = false;
+    scene.imageProcessingConfiguration.contrast = 1.08;
+    // cores um pouco menos "de brinquedo" (o mesmo ajuste do mapa3d.js)
+    const curvas = new BABYLON.ColorCurves();
+    curvas.globalSaturation = -28;
+    curvas.shadowsHue = 220; curvas.shadowsDensity = 12; curvas.shadowsSaturation = 20;
+    scene.imageProcessingConfiguration.colorCurvesEnabled = true;
+    scene.imageProcessingConfiguration.colorCurves = curvas;
+
+    // mesma luz do mapa 3D
+    const ceu = new BABYLON.HemisphericLight("ceu", new BABYLON.Vector3(0.2, 1, 0.1), scene);
+    ceu.intensity = 0.75; ceu.groundColor = new BABYLON.Color3(0.35, 0.3, 0.25);
+    const sol = new BABYLON.DirectionalLight("sol", new BABYLON.Vector3(-0.5, -1, 0.35), scene);
+    sol.intensity = 1.05; sol.diffuse = new BABYLON.Color3(1, 0.96, 0.88);
+    sol.position = new BABYLON.Vector3(6, 10, -4);
+    const sombras = new BABYLON.ShadowGenerator(2048, sol);
+    sombras.usePercentageCloserFiltering = true;
+    sombras.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+    sombras.bias = 0.004;
+
+    // câmera ortográfica inclinada, olhando para o norte (igual ao 3D com o norte para cima)
+    const cam = new BABYLON.ArcRotateCamera("cam", -Math.PI / 2, INCLINACAO, 30, BABYLON.Vector3.Zero(), scene);
+    cam.mode = BABYLON.Camera.ORTHOGRAPHIC_CAMERA;
+    cam.orthoLeft = -LARGURA / 2 / K; cam.orthoRight = LARGURA / 2 / K;
+    cam.orthoTop = ANCORA_Y / K; cam.orthoBottom = -(ALTURA - ANCORA_Y) / K;
+    cam.minZ = 0.1; cam.maxZ = 100;
+
+    // peças: cada nó raiz do .glb vira um molde (igual ao mapa3d.js)
+    const c = await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "pecas-mapa.glb", scene);
+    c.addAllToScene();
+    const raiz = c.meshes.find(m => m.name === "__root__");
+    raiz.computeWorldMatrix(true);
+    const moldes = new Map();
+    for (const no of raiz.getChildren()) {
+        const partes = [no, ...no.getChildMeshes(false)].filter(m => m.getTotalVertices?.() > 0);
+        if (!partes.length) continue;
+        const soltas = partes.map(p => {
+            p.computeWorldMatrix(true);
+            const fonte = p instanceof BABYLON.InstancedMesh ? p.sourceMesh : p;
+            const m = fonte.clone("parte", null, true, false);
+            m.parent = null; m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
+            m.makeGeometryUnique();
+            m.bakeTransformIntoVertices(p.getWorldMatrix());
+            return m;
+        });
+        const unica = soltas.length === 1 ? soltas[0] : BABYLON.Mesh.MergeMeshes(soltas, true, true, undefined, false, true);
+        if (!unica) continue;
+        unica.name = no.name; unica.setEnabled(false);
+        moldes.set(no.name, unica);
+    }
+    for (const m of c.meshes) m.setEnabled(false);
+
+    // cavaleiro (pose parada)
+    const cav = await BABYLON.SceneLoader.LoadAssetContainerAsync("modelos/", "cavaleiro.glb", scene);
+
+    let cena = [];
+    function limpar() { for (const m of cena) m.dispose(); cena = []; sombras.getShadowMap().renderList.length = 0; }
+    function por(nome, dx = 0, dz = 0, k = 1, giro = 0, dy = 0) {
+        const molde = moldes.get(nome);
+        if (!molde) throw new Error("peça não existe: " + nome);
+        const m = molde.clone(nome + "_foto");
+        m.setEnabled(true);
+        m.position.set(dx, dy, dz); m.scaling.setAll(k); m.rotation.y = giro * Math.PI / 3;
+        m.receiveShadows = true;
+        if (!/^hex_/.test(nome)) sombras.addShadowCaster(m);
+        cena.push(m);
+    }
+    function porCavaleiro(cor) {
+        const inst = cav.instantiateModelsToScene(n => "foto_" + n, false);
+        const pai = new BABYLON.TransformNode("cav", scene);
+        for (const r of inst.rootNodes) r.parent = pai;
+        const { min, max } = pai.getHierarchyBoundingVectors(true);
+        pai.scaling.setAll(1.3 / (max.y - min.y));
+        pai.rotation.y = Math.PI + 0.5; // um pouco de lado, para ver a espada e o escudo
+        const idle = inst.animationGroups.find(g => g.name.endsWith("Idle"));
+        inst.animationGroups.forEach(g => g.stop());
+        idle?.start(false); idle?.goToFrame(0); idle?.pause();
+        for (const m of pai.getChildMeshes()) { sombras.addShadowCaster(m); cena.push(m); }
+        // sombra: disco suave no chão
+        const disco = BABYLON.MeshBuilder.CreateDisc("sombra", { radius: 0.34, tessellation: 24 }, scene);
+        disco.rotation.x = Math.PI / 2; disco.position.y = 0.01;
+        const mat = new BABYLON.StandardMaterial("sombra", scene);
+        mat.diffuseColor = BABYLON.Color3.Black(); mat.disableLighting = true; mat.alpha = 0.35;
+        disco.material = mat;
+        cena.push(disco, pai, ...inst.animationGroups);
+    }
+
+    const CAPITAL = cor => ({
+        1: [["tent", -0.5, 0.25, 1.35, 0], ["tent", 0.5, 0.3, 1.3, 2], ["tent", 0.02, -0.52, 1.4, 4]],
+        2: [[`building_home_A_${cor}`, -0.45, 0.32, 0.85, 0], [`building_home_B_${cor}`, 0.48, 0.28, 0.85, 2], [`building_well_${cor}`, 0, -0.45, 0.9, 0]],
+        3: [[`building_church_${cor}`, -0.45, -0.32, 0.72, 3], [cor === "red" ? "building_market_red" : `building_home_B_${cor}`, 0.48, -0.28, 0.72, 3],
+            [`building_home_A_${cor}`, -0.42, 0.45, 0.7, 0], [`building_tower_A_${cor}`, 0.45, 0.45, 0.68, 0]],
+        4: [[`building_castle_${cor}`, 0, 0, 1, 3]],
+    });
+
+    // lista de fotos: nome -> como montar
+    const fotos = {
+        campo: () => por("hex_grass"),
+        agua: () => por("hex_water"),
+    };
+    ["trees_A_large", "trees_B_large", "trees_A_medium", "trees_B_medium"].forEach((n, i) =>
+        fotos["floresta" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i); });
+    ["hills_A", "hills_B_trees"].forEach((n, i) => fotos["colina" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i * 2); });
+    ["mountain_A", "mountain_C", "mountain_B_grass_trees"].forEach((n, i) => fotos["montanha" + i] = () => { por("hex_grass"); por(n, 0, 0, 1, i); });
+    for (const cor of ["red", "blue"]) {
+        for (const nivel of [1, 2, 3, 4])
+            fotos[`capital${nivel}_${cor}`] = () => { por("hex_grass"); for (const [n, dx, dz, k, g] of CAPITAL(cor)[nivel]) por(n, dx, dz, k, g); };
+        for (const casa of [`building_home_A_${cor}`, `building_home_B_${cor}`, `building_windmill_${cor}`, `building_tower_A_${cor}`])
+            fotos["casa_" + casa.replace("building_", "")] = () => { por("hex_grass"); por(casa, 0, 0, 1, 1); };
+    }
+    fotos["casa_market_red"] = () => { por("hex_grass"); por("building_market_red", 0, 0, 1, 1); };
+    fotos["casa_grain"] = () => { por("hex_grass"); por("building_grain", 0, 0, 1, 1); };
+    fotos["andaime"] = () => por("building_scaffolding", 0, 0.02, 0.6);
+    fotos["cavaleiro"] = () => porCavaleiro();
+
+    const resultado = {};
+    for (const [nome, montar] of Object.entries(fotos)) {
+        limpar();
+        montar();
+        sombras.getShadowMap().resetRefreshCounter();
+        await scene.whenReadyAsync();
+        scene.render(); scene.render();
+        resultado[nome] = canvas.toDataURL("image/png");
+    }
+    return { medidas: { k: K, largura: LARGURA, altura: ALTURA, ancoraY: ANCORA_Y, inclinacao: INCLINACAO }, fotos: resultado };
+}
+window.fotografar = fotografar;
+</script>
+</body>
+</html>
