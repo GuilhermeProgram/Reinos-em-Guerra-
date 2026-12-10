@@ -6,12 +6,12 @@ namespace ReinosEmGuerra.Core.Tests;
 public class UnidadeTests
 {
     [Fact]
-    public void Partida_comeca_com_um_guerreiro_perto_do_castelo()
+    public void Partida_comeca_com_um_batedor_perto_do_castelo()
     {
         var p = Partida.Nova(2026);
         var g = Assert.Single(p.Unidades);
 
-        Assert.Equal(TipoDeUnidade.Guerreiro, g.Tipo);
+        Assert.Equal(TipoDeUnidade.Batedor, g.Tipo);
         Assert.True(g.Posicao.DistanciaAte(p.Capital) <= 1);
         Assert.Equal(g.MovimentoMaximo, g.MovimentoRestante);
     }

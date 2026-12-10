@@ -70,7 +70,23 @@ public class AventuraTests
     }
 
     [Fact]
-    public void Guerreiro_nao_constroi_casa()
+    public void Guerreiro_de_espada_so_depois_que_a_aldeia_vira_vila()
+    {
+        var p = Rica();
+        Assert.Contains("vila", p.PorQueNaoRecruta(TipoDeUnidade.Guerreiro));
+        Assert.Null(p.PorQueNaoRecruta(TipoDeUnidade.Batedor));
+
+        for (var i = 0; i < 40 && p.Nivel == NivelDaVila.Aldeia; i++)
+        {
+            if (p.ObraAtual is null) p.Evoluir(); // assim que o reino tiver tamanho para a obra
+            p.PassarTurno();
+        }
+        Assert.Equal(NivelDaVila.Vila, p.Nivel);
+        Assert.Null(p.PorQueNaoRecruta(TipoDeUnidade.Guerreiro));
+    }
+
+    [Fact]
+    public void Batedor_nao_constroi_casa()
     {
         var p = Rica();
         Assert.Contains("construtor", p.PorQueNaoConstroi(p.Unidades[0]));

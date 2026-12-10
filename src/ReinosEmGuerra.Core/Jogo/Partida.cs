@@ -32,9 +32,9 @@ public sealed class Partida
         // começa pequeno: só a capital e os vizinhos de terra
         _territorio = [Capital, .. Capital.Vizinhos().Where(h => mapa.Em(h)?.Terreno.EhTerra() == true)];
         Tesouro = new Tesouro(new Recursos(Ouro: 20, Comida: 0));
-        // o primeiro guerreiro começa ao lado do castelo, pronto para explorar
+        // o primeiro batedor (idade da pedra, com um taco) começa ao lado da aldeia, pronto para explorar
         var inicio = Capital.Vizinhos().FirstOrDefault(h => mapa.Em(h)?.Terreno == Terreno.Campo, Capital);
-        _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, inicio));
+        _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Batedor, dono: 0, inicio));
         EspalharAventuras(new Random(semente + 101));
         AtualizarVisao();
     }
@@ -119,8 +119,9 @@ public sealed class Partida
                 && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, onde);
             if (UnidadeEm(vaga) is null)
             {
-                _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, vaga));
-                _eventos.Add($"Um guerreiro perdido {lugar} se juntou ao reino!");
+                var tipo = Nivel >= NivelDaVila.Vila ? TipoDeUnidade.Guerreiro : TipoDeUnidade.Batedor;
+                _unidades.Add(new Unidade(_proximoId++, tipo, dono: 0, vaga));
+                _eventos.Add($"Um {tipo.ToString().ToLowerInvariant()} perdido {lugar} se juntou ao reino!");
             }
             else _eventos.Add($"Só poeira e ossos {lugar}.");
         }
@@ -134,6 +135,8 @@ public sealed class Partida
     public string? PorQueNaoRecruta(TipoDeUnidade tipo)
     {
         if (Recrutando is not null) return $"O castelo já está treinando um {Recrutando.Tipo.ToString().ToLowerInvariant()}.";
+        if (Nivel < Custos.NivelParaRecrutar(tipo))
+            return $"Precisa de espada e escudo: a capital precisa ser pelo menos {Custos.NivelParaRecrutar(tipo).ComArtigo()}.";
         var custo = Custos.Recrutar(tipo);
         if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
         return null;

@@ -553,20 +553,28 @@
    0,
    3528
   ],
-  "guerreiro_0": [
+  "batedor_0": [
    240,
    3528
   ],
-  "construtor_0": [
+  "guerreiro_0": [
    480,
    3528
   ],
-  "guerreiro_1": [
+  "construtor_0": [
    720,
    3528
   ],
-  "construtor_1": [
+  "batedor_1": [
    960,
+   3528
+  ],
+  "guerreiro_1": [
+   1200,
+   3528
+  ],
+  "construtor_1": [
+   1440,
    3528
   ]
  }

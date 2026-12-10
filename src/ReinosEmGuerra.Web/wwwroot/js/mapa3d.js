@@ -1,5 +1,5 @@
 import { todasAsReceitas, receitaDaCelula, casasDasCapitais, criarPecasExtras } from "./receitas.js";
-import { montarMolde, criarTropa, andar } from "./tropas.js";
+import { montarMolde, criarTropa, definirPose } from "./tropas.js";
 // Mapa de estratégia em hexágonos 3D (Babylon.js).
 // O C# gera o mapa (terreno, reinos, fronteiras) e manda para cá só para desenhar.
 // Peças 3D: KayKit Medieval Hexagon Pack (CC0), juntas em modelos/pecas-mapa.glb.
@@ -10,7 +10,7 @@ const LARG = 2, PASSO_Z = 1.732;   // distância entre centros: 2 na horizontal,
 let engine, scene, canvas, dotnet, camera, moldes, desenho = [], destaque, mapaAtual;
 let celular = false, observadores = [], geracao = 0, modo = "fundo";
 const personagens = {};   // tipo -> molde da tropa (AssetContainer já vestido)
-let coresDosReinos = new Map(), relogioTropas = null;
+let coresDosReinos = new Map();
 let tabelaCosta = null;
 const receitas = todasAsReceitas();
 const unidades = new Map();   // id -> { tropa, raiz, q, r, andando }
@@ -461,15 +461,9 @@ function configurarToque() {
 // ---------------- Tropas ----------------
 
 async function carregarPersonagens() {
-    // gente adulta (Quaternius, CC0) com elmo, espada e escudo; montada uma vez e copiada para cada tropa
-    for (const tipo of ["Guerreiro", "Construtor"])
+    // gente adulta (Quaternius, CC0) vestida, armada e animada; montada uma vez e copiada para cada tropa
+    for (const tipo of ["Batedor", "Guerreiro", "Construtor"])
         personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
-    // o andar é feito por código: balança pernas e braços de quem está andando
-    let t = 0;
-    relogioTropas = scene.onBeforeRenderObservable.add(() => {
-        t += engine.getDeltaTime() / 1000;
-        for (const u of unidades.values()) if (u.andando || u.balancando) { andar(u.tropa, t, u.andando); u.balancando = u.andando; }
-    });
 }
 
 /** Altura do chão de cada terreno (colina é mais alta que campo). */
@@ -482,6 +476,7 @@ function sincronizarUnidades(lista, porPos) {
         let u = unidades.get(dados.id);
         if (!u) u = criarUnidade(dados.id, dados.tipo, dados.dono);
         if (u.andando) continue;
+        definirPose(u.tropa, dados.ocupada ? "trabalhando" : "parado");
         const cel = porPos.get(dados.q + "," + dados.r);
         u.raiz.position = centro(dados.q, dados.r).add(new BABYLON.Vector3(0, alturaDo(cel?.terreno), 0));
         u.q = dados.q; u.r = dados.r;
@@ -489,8 +484,8 @@ function sincronizarUnidades(lista, porPos) {
 }
 
 function criarUnidade(id, tipo, dono) {
-    const molde = personagens[tipo] ?? personagens.Guerreiro;
-    const tropa = criarTropa(scene, molde, "tropa" + id, coresDosReinos.get(dono) ?? "#888888");
+    const molde = personagens[tipo] ?? personagens.Batedor;
+    const tropa = criarTropa(scene, molde, "tropa" + id, coresDosReinos.get(dono) ?? "#888888", id);
     const raiz = tropa.raiz;
     raiz.rotation.y = Math.PI;
     // sombra simples (um disco escuro): a sombra do sol só é calculada para o cenário parado
@@ -511,6 +506,7 @@ export function animarMovimento(id, caminho, terrenos) {
     if (!u || !caminho.length) return Promise.resolve();
     limparAlcance();
     u.andando = true;
+    definirPose(u.tropa, "andando");
     const pontos = caminho.map(([q, r], i) => centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]), 0)));
     return new Promise(ok => {
         let i = 0, t = 0, de = u.raiz.position.clone();
@@ -527,6 +523,7 @@ export function animarMovimento(id, caminho, terrenos) {
             scene.onBeforeRenderObservable.remove(obs);
             u.andando = false;
             u.q = caminho.at(-1)[0]; u.r = caminho.at(-1)[1];
+            definirPose(u.tropa, "parado");
             ok();
         });
     });
@@ -631,5 +628,4 @@ export function parar() {
     engine = scene = moldes = mapaAtual = marcasAlcance = anelSelecao = null; desenho = [];
     unidades.clear();
     for (const k of Object.keys(personagens)) delete personagens[k];
-    relogioTropas = null;
 }

@@ -13,7 +13,7 @@
 <script src="lib/babylon/babylonjs.loaders.min.js"></script>
 <script type="module">
 import { todasAsReceitas, criarPecasExtras } from "./js/receitas.js";
-import { montarMolde, criarTropa } from "./js/tropas.js";
+import { montarMolde, criarTropa, congelar } from "./js/tropas.js";
 
 // Medidas da foto (o mapa 2D lê as mesmas no JSON gerado)
 const K = 96;                 // pixels por unidade do mundo
@@ -97,10 +97,9 @@ async function fotografar() {
     grama.material = matG; grama.setEnabled(false);
 
     // tropas (gente adulta vestida, igual ao mapa 3D)
-    const tropas = {
-        guerreiro: await montarMolde(scene, "modelos/tropas/", "Guerreiro"),
-        construtor: await montarMolde(scene, "modelos/tropas/", "Construtor"),
-    };
+    const tropas = {};
+    for (const tipo of ["Batedor", "Guerreiro", "Construtor"])
+        tropas[tipo.toLowerCase()] = await montarMolde(scene, "modelos/tropas/", tipo);
     const CORES = ["#c0392b", "#2e6fd1"]; // cor de cada reino (GeradorDeMapa.cs)
 
     let cena = [];
@@ -130,7 +129,8 @@ async function fotografar() {
         for (const [n, dx, dz, k, g] of receita.pecas) por(n, dx, dz, k, g);
     }
     function porTropa(qual, dono) {
-        const t = criarTropa(scene, tropas[qual], "foto_" + qual, CORES[dono]);
+        const t = criarTropa(scene, tropas[qual], "foto_" + qual, CORES[dono], 1);
+        congelar(t); // todos parados num quadro da pose (de luta ou de trabalho)
         t.raiz.rotation.y = Math.PI + 0.45; // um pouco de lado, para ver a espada e o escudo
         for (const m of t.raiz.getChildMeshes()) { sombras.addShadowCaster(m); m.receiveShadows = true; }
         const disco = BABYLON.MeshBuilder.CreateDisc("sombra", { radius: 0.5, tessellation: 24 }, scene);
@@ -145,6 +145,7 @@ async function fotografar() {
     const fotos = {};
     for (const [nome, receita] of Object.entries(receitas)) fotos[nome] = () => montar(receita);
     for (const dono of [0, 1]) {
+        fotos["batedor_" + dono] = () => porTropa("batedor", dono);
         fotos["guerreiro_" + dono] = () => porTropa("guerreiro", dono);
         fotos["construtor_" + dono] = () => porTropa("construtor", dono);
     }

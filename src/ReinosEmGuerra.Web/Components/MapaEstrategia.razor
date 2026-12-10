@@ -146,11 +146,11 @@
                         else
                         {
                             <div class="recrutar">
-                                @foreach (var tipo in new[] { TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
+                                @foreach (var tipo in new[] { TipoDeUnidade.Batedor, TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
                                 {
                                     <button type="button" class="voltar" disabled="@(partida.PorQueNaoRecruta(tipo) is not null || _animando)"
                                             title="@(partida.PorQueNaoRecruta(tipo) ?? "")" @onclick="() => Agir(() => partida.Recrutar(tipo))">
-                                        @(tipo == TipoDeUnidade.Guerreiro ? "Guerreiro" : "Construtor")
+                                        @tipo.ToString()
                                         <small>@Custos.Recrutar(tipo).Ouro ouro · @Custos.TurnosParaRecrutar(tipo) turnos</small>
                                     </button>
                                 }

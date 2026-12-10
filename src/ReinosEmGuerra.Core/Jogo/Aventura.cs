@@ -23,7 +23,15 @@ public static class Custos
     public static Recursos Recrutar(TipoDeUnidade t) => t switch
     {
         TipoDeUnidade.Guerreiro => new(Ouro: 30, Comida: 0),
+        TipoDeUnidade.Batedor => new(Ouro: 15, Comida: 0),
         _ => new(Ouro: 20, Comida: 0),
+    };
+
+    /// <summary>Tamanho mínimo da capital para treinar cada tropa (as armas melhoram com as eras).</summary>
+    public static NivelDaVila NivelParaRecrutar(TipoDeUnidade t) => t switch
+    {
+        TipoDeUnidade.Guerreiro => NivelDaVila.Vila,
+        _ => NivelDaVila.Aldeia,
     };
 
     public static int TurnosParaRecrutar(TipoDeUnidade t) => 2;

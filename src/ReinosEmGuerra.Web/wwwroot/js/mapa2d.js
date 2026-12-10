@@ -383,7 +383,7 @@ function pintar() {
             const cor = id === selecionada ? "#ffd66e" : mapa.reinos.find(r => r.id === tr.dono)?.cor ?? "#c0392b";
             ctx.strokeStyle = cor; ctx.lineWidth = id === selecionada ? 0.09 : 0.07;
             ctx.beginPath(); ctx.ellipse(tr.x, tr.y, 0.5, 0.5 * ACHATA, 0, 0, Math.PI * 2); ctx.stroke();
-            peca((tr.tipo === "Construtor" ? "construtor_" : "guerreiro_") + (tr.dono === 0 ? 0 : 1), tr.x, tr.y);
+            peca((tr.tipo ?? "Batedor").toLowerCase() + "_" + (tr.dono === 0 ? 0 : 1), tr.x, tr.y);
             if (tr.ocupada) selo(tr.x + 0.42, tr.y - 0.85, "#d9b46a", "…");
         }
         return;
