@@ -39,7 +39,7 @@ export const TIPOS = {
         //  folga: quanto é maior que o crânio; testa: quanto o aro fica acima das sobrancelhas (fração da altura da cabeça);
         //  bochecha: quanto as bochecheiras descem abaixo dos olhos; nuca: tamanho da aba de trás;
         //  semElmo: cabeças que vão sem elmo (ex.: ["Casual2_Head"])
-        elmo: { folga: 1.04, testa: 0.04, bochecha: 0.22, nuca: 0.2, semElmo: [] },
+        elmo: { folga: 1.03, testa: 0.04, bochecha: 0.22, nuca: 0.2, semElmo: [] },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Construtor: {
@@ -152,23 +152,37 @@ function elmoAberto(scene, corpo, nome, g) {
     const suporte = new BABYLON.TransformNode(nome, scene);
     const ferro = new BABYLON.PBRMaterial(nome + ":ferro", scene);
     ferro.albedoColor = new BABYLON.Color3(0.34, 0.35, 0.36); ferro.metallic = 0.75; ferro.roughness = 0.58;
+    ferro.backFaceCulling = false; ferro.twoSidedLighting = true;
     const bronze = new BABYLON.PBRMaterial(nome + ":bronze", scene);
     bronze.albedoColor = new BABYLON.Color3(0.42, 0.31, 0.17); bronze.metallic = 0.8; bronze.roughness = 0.5;
     const dupla = BABYLON.Mesh.DOUBLESIDE;
     const partes = [];
     const parte = (m, mat, pai = suporte) => { m.material = mat; m.parent = pai; m.isPickable = false; partes.push(m); return m; };
     const { largura, fundura, altura, e } = g;
-    // cúpula
-    const cupula = parte(BABYLON.MeshBuilder.CreateSphere(nome + "_cupula", { diameter: 1, segments: 12, slice: 0.5, sideOrientation: dupla }, scene), ferro);
-    cupula.scaling = V(largura, altura * 2, fundura);
-    // aro de bronze, acima das sobrancelhas
-    const aro = parte(BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: largura, thickness: e * 1.1, tessellation: 28 }, scene), bronze);
-    aro.scaling.z = fundura / largura;
+    // cúpula: não é uma meia-esfera fixa; cada ponto dela é empurrado para fora até passar do cabelo (g.raio),
+    // então o cabelo nunca atravessa o metal e sobra só uma brecha pequena
+    const NA = 36, NE = 10, pos = [], idx = [];
+    const ponto = (az, el, k = 1) => {
+        const n = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
+        const r = g.raio(n) * k;
+        return [n[0] * r * largura / 2, n[1] * r * altura, n[2] * r * fundura / 2];
+    };
+    for (let j = 0; j <= NE; j++) for (let i = 0; i < NA; i++) pos.push(...ponto(i / NA * Math.PI * 2, j / NE * Math.PI / 2));
+    for (let j = 0; j < NE; j++) for (let i = 0; i < NA; i++) {
+        const A = j * NA + i, B = j * NA + (i + 1) % NA, C = (j + 1) * NA + i, D = (j + 1) * NA + (i + 1) % NA;
+        idx.push(A, C, B, B, C, D);
+    }
+    const cupula = parte(new BABYLON.Mesh(nome + "_cupula", scene), ferro);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx;
+    const nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.normals = nor; vd.applyToMesh(cupula);
+    // aro de bronze na borda da cúpula, logo acima das sobrancelhas
+    const anel = []; for (let i = 0; i <= NA; i++) anel.push(V(...ponto(i / NA * Math.PI * 2, 0, 1.003)));
+    parte(BABYLON.MeshBuilder.CreateTube(nome + "_aro", { path: anel, radius: e * 0.55, tessellation: 6, cap: BABYLON.Mesh.NO_CAP }, scene), bronze);
     // friso que segue a curva da cúpula, da testa até a nuca
     const arco = [];
-    for (let i = 0; i <= 12; i++) {
-        const a = 0.2 + (Math.PI - 0.4) * i / 12;
-        arco.push(V(0, altura * Math.sin(a) * 1.01 + e * 0.2, fundura / 2 * Math.cos(a) * 1.01));
+    for (let i = 0; i <= 14; i++) {
+        const a = 0.15 + (Math.PI - 0.3) * i / 14;               // 0 = frente, pi = nuca
+        arco.push(V(...ponto(a < Math.PI / 2 ? 0 : Math.PI, a < Math.PI / 2 ? a : Math.PI - a, 1.01)));
     }
     parte(BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: e * 0.5, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
     // nasal: tira fina que acompanha o contorno do nariz (caminho medido no rosto)
@@ -179,13 +193,20 @@ function elmoAberto(scene, corpo, nome, g) {
         placa.position = V(b.x, -b.alto / 2 + e * 0.3, b.z);
         placa.rotation.z = -Math.sign(b.x) * 0.1; // a base se fecha um pouco, junto da mandíbula
     }
-    // aba da nuca
-    const nuca = parte(BABYLON.MeshBuilder.CreateCylinder(nome + "_nuca", {
-        height: g.nuca, diameterTop: 1, diameterBottom: 1.05, tessellation: 24, arc: 0.45, enclose: false,
-        cap: BABYLON.Mesh.NO_CAP, sideOrientation: dupla }, scene), ferro);
-    nuca.rotation.y = Math.PI * 0.5 - 0.45 * Math.PI; // o meio do arco fica atrás da cabeça (-z)
-    nuca.scaling = V(largura * 0.99, 1, fundura * 0.99);
-    nuca.position.y = -g.nuca / 2 + e * 0.2;
+    // aba da nuca: uma faixa que desce do aro e também passa por fora do cabelo (g.raioNuca)
+    const NB = 18, LINHAS = 3, posN = [], idxN = [];
+    for (let j = 0; j < LINHAS; j++) for (let i = 0; i <= NB; i++) {
+        const az = Math.PI - 1.45 + 2.9 * i / NB, y = -g.nuca * j / (LINHAS - 1);
+        const r = Math.max(g.raio([Math.sin(az), 0, Math.cos(az)]), g.raioNuca(az, y, g.nuca)) * (1 + 0.012 * j);
+        posN.push(Math.sin(az) * r * largura / 2, y, Math.cos(az) * r * fundura / 2);
+    }
+    for (let j = 0; j < LINHAS - 1; j++) for (let i = 0; i < NB; i++) {
+        const A = j * (NB + 1) + i, B = A + 1, C = A + NB + 1, D = C + 1;
+        idxN.push(A, C, B, B, C, D);
+    }
+    const nuca = parte(new BABYLON.Mesh(nome + "_nuca", scene), ferro);
+    const vn = new BABYLON.VertexData(); vn.positions = posN; vn.indices = idxN;
+    const norN = []; BABYLON.VertexData.ComputeNormals(posN, idxN, norN); vn.normals = norN; vn.applyToMesh(nuca);
     for (const m of partes) corpo.meshes.push(m);
     corpo.transformNodes.push(suporte);
     corpo.materials.push(ferro, bronze);
@@ -361,13 +382,42 @@ export async function montarMolde(scene, pasta, tipo) {
             const perc = (a, q) => { const v = a.slice().sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))]; };
             const l0 = min(acima, p => p.l), l1 = max(acima, p => p.l);
             const f0 = perc(acima.map(p => p.f), 0.01), f1 = max(acima, p => p.f);
-            const largura = (l1 - l0) * t.elmo.folga, fundura = (f1 - f0) * t.elmo.folga * 1.04;
+            const largura = l1 - l0, fundura = (f1 - f0);
             const cL = (l0 + l1) / 2, cF = (f0 + f1) / 2;
+            const altura = topoU + 0.015 * alt - aroU;
+            // envoltória do cabelo: para cada direção a partir do centro do aro, quanto o cabelo se afasta da elipse base.
+            // A cúpula usa isso para passar por fora de todo fio de cabelo (rabo de cavalo fica de fora)
+            const alvo = acima.filter(p => p.u > aroU - 0.01 * alt).map(p => {
+                const x = (p.l - cL) / (largura / 2), y = (p.u - aroU) / altura, z = (p.f - cF) / (fundura / 2);
+                const r = Math.hypot(x, y, z) || 1e-6;
+                return { r, x: x / r, y: y / r, z: z / r };
+            });
+            const cosMax = Math.cos(0.32);
+            const raio = ([nx, ny, nz]) => {
+                let m = 1;
+                for (const v of alvo) if (v.r > m && v.x * nx + v.y * ny + v.z * nz > cosMax) m = v.r;
+                return m * t.elmo.folga;
+            };
+            const frenteDoAro = raio([0, 0, 1]) * fundura / 2;
+            // cabelo na altura da aba da nuca (do aro para baixo): quanto ele se afasta do centro em cada direção
+            const nucaAlt = t.elmo.nuca * alt;
+            const baixo = todos.filter(p => p.f >= f0 && p.u <= aroU + 0.01 * alt && p.u >= aroU - nucaAlt * 1.2).map(p => {
+                const x = (p.l - cL) / (largura / 2), z = (p.f - cF) / (fundura / 2);
+                return { az: Math.atan2(x, z), r: Math.hypot(x, z), y: p.u - aroU };
+            });
+            const raioNuca = (az, y, h) => {
+                let m = 1;
+                for (const v of baixo) {
+                    let d = Math.abs(v.az - az); if (d > Math.PI) d = 2 * Math.PI - d;
+                    if (d < 0.22 && Math.abs(v.y - y) < 0.3 * h && v.r > m) m = v.r;
+                }
+                return m * t.elmo.folga;
+            };
             // nasal: reta do aro (testa) até a ponta do nariz, por cima do contorno do rosto
             const meioFace = pele.filter(p => Math.abs(p.l - centroL) < 0.07 * alt);
             const narizPts = meioFace.filter(p => p.u < sobrU && p.u > olhoBaixo - 0.22 * alt);
             const ponta = narizPts.reduce((r, p) => (!r || p.f > r.f ? p : r), null) ?? { u: olhoBaixo - 0.1 * alt, f: olhoFrente };
-            const nasal = [V(centroL - cL, 0.01 * alt, fundura / 2), V(centroL - cL, ponta.u - aroU, ponta.f - cF + e * 1.2)];
+            const nasal = [V(centroL - cL, 0.01 * alt, frenteDoAro), V(centroL - cL, ponta.u - aroU, ponta.f - cF + e * 1.2)];
             // bochecheiras: ao lado das orelhas, atrás dos olhos, até a altura da boca
             const baixoCara = olhoBaixo - t.elmo.bochecha * alt;
             const zIni = min(pele, p => p.f), zFim = olhoFrente - 0.05 * alt;
@@ -378,7 +428,7 @@ export async function montarMolde(scene, pasta, tipo) {
                 return { x: centroL - cL + lado * (lado0 + e * 0.5), alto: aroU - baixoCara, comp, z: zMeio - cF };
             });
             const suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
-                largura, fundura, altura: topoU + 0.015 * alt - aroU, e, nasal, bochechas, nuca: t.elmo.nuca * alt,
+                largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt,
             });
             suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
             suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));
