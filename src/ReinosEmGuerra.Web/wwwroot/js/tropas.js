@@ -36,10 +36,10 @@ export const TIPOS = {
         maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4, frente: 0.45, cima: 0.9, guarda: GUARDA_ARMA },
                 L: { arq: "escudo.glb", tam: 0.56, escudo: true, guarda: GUARDA_ESCUDO } },
         // elmo: um para cada cabeça, medido nela (feito por código em elmoAberto).
-        //  folga: quanto é maior que o crânio; cobre: quanto da cabeça a cúpula desce (fração da altura);
-        //  folgaTopo: espaço acima do cabelo; bochecha: quanto as bochecheiras descem;
+        //  folga: quanto é maior que o crânio; testa: quanto o aro fica acima das sobrancelhas (fração da altura da cabeça);
+        //  bochecha: quanto as bochecheiras descem abaixo dos olhos; nuca: tamanho da aba de trás;
         //  semElmo: cabeças que vão sem elmo (ex.: ["Casual2_Head"])
-        elmo: { folga: 1.2, cobre: 0.3, folgaTopo: 0.1, bochecha: 0.5, semElmo: [] },
+        elmo: { folga: 1.04, testa: 0.04, bochecha: 0.22, nuca: 0.2, semElmo: [] },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Construtor: {
@@ -142,53 +142,51 @@ function apontar(osso, ponta, alvo) {
 }
 
 /**
- * Elmo de metal com bochecheiras: cúpula, aro, nasal, duas placas nas bochechas e uma aba na nuca.
- * Protege a cabeça e os lados do rosto, mas deixa olhos, nariz e boca à mostra (cada pessoa continua reconhecível).
- * Já vem do tamanho do crânio medido. O "suporte" tem a base da cúpula na origem; y = cima, z = frente do rosto.
+ * Elmo de metal sob medida para UMA cabeça. Tudo vem de medidas tiradas do rosto (veja montarMolde):
+ * o aro fica logo acima das sobrancelhas, a cúpula abraça o cabelo, o nasal desce pelo nariz,
+ * as bochecheiras ficam ao lado das orelhas (atrás dos olhos) e a aba protege a nuca.
+ * Medidas em unidades do osso da cabeça. O "suporte" tem a origem no centro do aro:
+ * x = de orelha a orelha, y = para cima, z = para a frente do rosto.
  */
-function elmoAberto(scene, corpo, nome, { largura, fundura, altura, nasal, bochecha, nuca }) {
+function elmoAberto(scene, corpo, nome, g) {
     const suporte = new BABYLON.TransformNode(nome, scene);
     const ferro = new BABYLON.PBRMaterial(nome + ":ferro", scene);
     ferro.albedoColor = new BABYLON.Color3(0.34, 0.35, 0.36); ferro.metallic = 0.75; ferro.roughness = 0.58;
     const bronze = new BABYLON.PBRMaterial(nome + ":bronze", scene);
     bronze.albedoColor = new BABYLON.Color3(0.42, 0.31, 0.17); bronze.metallic = 0.8; bronze.roughness = 0.5;
-    const partes = [];
-    const parte = (m, mat) => { m.material = mat; partes.push(m); return m; };
     const dupla = BABYLON.Mesh.DOUBLESIDE;
+    const partes = [];
+    const parte = (m, mat, pai = suporte) => { m.material = mat; m.parent = pai; m.isPickable = false; partes.push(m); return m; };
+    const { largura, fundura, altura, e } = g;
     // cúpula
     const cupula = parte(BABYLON.MeshBuilder.CreateSphere(nome + "_cupula", { diameter: 1, segments: 12, slice: 0.5, sideOrientation: dupla }, scene), ferro);
     cupula.scaling = V(largura, altura * 2, fundura);
-    // aro de bronze na testa
-    const aro = parte(BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: 1, thickness: 0.05, tessellation: 24 }, scene), bronze);
-    aro.scaling = V(largura * 1.02, 1, fundura * 1.02);
-    // pedaço de cilindro aberto em volta da cabeça: "centro" é o ângulo do meio (90° = frente), "abre" é a largura em graus
-    const placa = (n, centro, abre, alto, embaixo) => {
-        const arc = abre / 360;
-        const m = parte(BABYLON.MeshBuilder.CreateCylinder(nome + "_" + n, {
-            height: alto, diameterTop: 1, diameterBottom: embaixo, tessellation: 24, arc, enclose: false,
-            cap: BABYLON.Mesh.NO_CAP, sideOrientation: dupla }, scene), ferro);
-        m.rotation.y = -arc * Math.PI - centro * Math.PI / 180;
-        const s = new BABYLON.TransformNode(nome + "_" + n + "_s", scene);
-        m.parent = s; s.scaling = V(largura * 0.98, 1, fundura * 0.98); s.position.y = -alto / 2 + 0.002;
-        s.parent = suporte; corpo.transformNodes.push(s);
-        return m;
-    };
-    // bochecheiras: descem dos lados até o queixo, fechando um pouco embaixo; o meio do rosto fica livre
-    placa("bochechaA", 90 - 70, 50, bochecha, 0.88);
-    placa("bochechaB", 90 + 70, 50, bochecha, 0.88);
-    // aba da nuca: abre para fora, como nos elmos antigos
-    placa("nuca", -90, 200, nuca, 1.1);
-    // nasal: uma tira que desce pelo nariz
-    const nas = parte(BABYLON.MeshBuilder.CreateBox(nome + "_nasal", { width: largura * 0.09, height: nasal, depth: largura * 0.04 }, scene), bronze);
-    nas.position = V(0, -nasal / 2 + 0.005, fundura / 2 + largura * 0.015);
+    // aro de bronze, acima das sobrancelhas
+    const aro = parte(BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: largura, thickness: e * 1.1, tessellation: 28 }, scene), bronze);
+    aro.scaling.z = fundura / largura;
     // friso que segue a curva da cúpula, da testa até a nuca
     const arco = [];
     for (let i = 0; i <= 12; i++) {
-        const a = 0.25 + (Math.PI - 0.5) * i / 12;
-        arco.push(V(0, altura * Math.sin(a) + largura * 0.012, fundura / 2 * Math.cos(a)));
+        const a = 0.2 + (Math.PI - 0.4) * i / 12;
+        arco.push(V(0, altura * Math.sin(a) * 1.01 + e * 0.2, fundura / 2 * Math.cos(a) * 1.01));
     }
-    parte(BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: largura * 0.03, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
-    for (const m of partes) { if (!m.parent) m.parent = suporte; m.isPickable = false; corpo.meshes.push(m); }
+    parte(BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: e * 0.5, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
+    // nasal: tira fina que acompanha o contorno do nariz (caminho medido no rosto)
+    parte(BABYLON.MeshBuilder.CreateTube(nome + "_nasal", { path: g.nasal, radius: e * 0.6, tessellation: 5, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
+    // bochecheiras: uma placa de cada lado, na altura das orelhas
+    for (const b of g.bochechas) {
+        const placa = parte(BABYLON.MeshBuilder.CreateBox(nome + "_bochecha", { width: e * 0.7, height: b.alto, depth: b.comp }, scene), ferro);
+        placa.position = V(b.x, -b.alto / 2 + e * 0.3, b.z);
+        placa.rotation.z = -Math.sign(b.x) * 0.1; // a base se fecha um pouco, junto da mandíbula
+    }
+    // aba da nuca
+    const nuca = parte(BABYLON.MeshBuilder.CreateCylinder(nome + "_nuca", {
+        height: g.nuca, diameterTop: 1, diameterBottom: 1.05, tessellation: 24, arc: 0.45, enclose: false,
+        cap: BABYLON.Mesh.NO_CAP, sideOrientation: dupla }, scene), ferro);
+    nuca.rotation.y = Math.PI * 0.5 - 0.45 * Math.PI; // o meio do arco fica atrás da cabeça (-z)
+    nuca.scaling = V(largura * 0.99, 1, fundura * 0.99);
+    nuca.position.y = -g.nuca / 2 + e * 0.2;
+    for (const m of partes) corpo.meshes.push(m);
     corpo.transformNodes.push(suporte);
     corpo.materials.push(ferro, bronze);
     return suporte;
@@ -241,6 +239,12 @@ export async function montarMolde(scene, pasta, tipo) {
     const direita = ombroR.subtract(ombroL); direita.y = 0; direita.normalize();
     const cima = V(0, 1, 0);
     const frente = BABYLON.Vector3.Cross(direita, cima).normalize(); // conferido medindo: a cabeça fica à frente do peito
+    // referencial da cabeça em repouso (T): o elmo é medido e montado nele, assim acompanha o rosto em qualquer pose
+    const cabecaInv = nos.get("Head").getWorldMatrix().clone().invert();
+    const eixoR = nos.get("Head").getAbsolutePosition().subtract(nos.get("Neck").getAbsolutePosition()).normalize();
+    const fzR = frente.subtract(eixoR.scale(BABYLON.Vector3.Dot(frente, eixoR))).normalize();
+    const noCrânio = v => BABYLON.Vector3.TransformNormal(v, cabecaInv).normalize();
+    const eixoL = noCrânio(eixoR), fzL = noCrânio(fzR), latL = BABYLON.Vector3.Cross(eixoL, fzL).normalize();
     // aplica um quadro de uma animação na hora (sem esperar a cena desenhar)
     const aplicar = g => {
         for (const ta of g.targetedAnimations) ta.target[ta.animation.targetProperty] = ta.animation.evaluate(g.from);
@@ -313,47 +317,72 @@ export async function montarMolde(scene, pasta, tipo) {
         }
     }
     if (t.elmo) {
-        // um elmo sob medida para cada cabeça: cada pessoa usa o elmo feito para a cabeça dela
+        // um elmo sob medida para cada cabeça: medimos olhos, sobrancelhas, nariz e orelhas dela
         corpo.skeletons[0].prepare(true); // ossos já na pose
-        const eixo = pos("Head").subtract(pos("Neck")).normalize();           // "cima" da cabeça (inclinada na luta)
-        const fz = frente.subtract(eixo.scale(BABYLON.Vector3.Dot(frente, eixo))).normalize(); // frente do rosto
-        const lat = BABYLON.Vector3.Cross(eixo, fz).normalize();               // de orelha a orelha
-        const baseCab = pos("Head");
+        const osso = nos.get("Head");
+        osso.computeWorldMatrix(true);
+        const mundoParaCabeca = osso.getWorldMatrix().clone().invert();
         const porCabeca = new Map();
         for (const m of cabecas) {
             const nomeBase = m.name.replace(/_primitive\d+$/, "");
             if (!porCabeca.has(nomeBase)) porCabeca.set(nomeBase, []);
             porCabeca.get(nomeBase).push(m);
         }
+        const min = (a, f = x => x) => a.reduce((r, x) => Math.min(r, f(x)), Infinity);
+        const max = (a, f = x => x) => a.reduce((r, x) => Math.max(r, f(x)), -Infinity);
         for (const [nomeBase, malhas] of porCabeca) {
-            // vértices da cabeça já deformados pela pose, em coordenadas do mundo
-            const pts = [];
+            // vértices da cabeça (já deformados pela pose) no referencial do osso: l = lado, u = altura, f = frente
+            const grupo = { todos: [] };
             for (const m of malhas) {
                 m.computeWorldMatrix(true);
                 const d = m.getPositionData(true);
                 if (!d) continue;
                 const w = m.getWorldMatrix();
-                for (let k = 0; k < d.length; k += 3) pts.push(BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w));
+                const mat = (m.material?.name ?? "").replace(/^.*:/, "");
+                for (let k = 0; k < d.length; k += 3) {
+                    const q = BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w), mundoParaCabeca);
+                    const p = { l: BABYLON.Vector3.Dot(q, latL), u: BABYLON.Vector3.Dot(q, eixoL), f: BABYLON.Vector3.Dot(q, fzL) };
+                    grupo.todos.push(p);
+                    (grupo[mat] ??= []).push(p);
+                }
             }
-            const cima = pts.map(p => BABYLON.Vector3.Dot(p.subtract(baseCab), eixo));
-            const topo = Math.max(...cima), fundo = Math.min(...cima), alt = topo - fundo;
-            // crânio = parte de cima da cabeça (sem barba, queixo e pescoço)
-            const cranio = pts.filter((p, k) => cima[k] > topo - 0.45 * alt);
-            const faixa = eixoV => { const v = cranio.map(p => BABYLON.Vector3.Dot(p.subtract(baseCab), eixoV)); return [Math.min(...v), Math.max(...v)]; };
-            const [l0, l1] = faixa(lat), [f0, f1] = faixa(fz);
-            // elmo feito aqui do tamanho exato do crânio: protege cabeça, bochechas e nuca, e o rosto fica à mostra
-            const suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
-                largura: (l1 - l0) * t.elmo.folga, fundura: (f1 - f0) * t.elmo.folga,
-                altura: alt * (t.elmo.cobre + t.elmo.folgaTopo), nasal: alt * 0.24,
-                bochecha: alt * t.elmo.bochecha, nuca: alt * 0.3,
+            const todos = grupo.todos, pele = grupo.Skin ?? todos, olhos = grupo.Eye ?? [], sobr = grupo.Eyebrows ?? [];
+            const alt = max(pele, p => p.u) - min(pele, p => p.u);               // altura da cabeça
+            const e = alt * 0.03;                                                // espessura do metal
+            const topoU = max(todos, p => p.u);
+            // olhos e sobrancelhas mandam em tudo: o aro fica logo acima das sobrancelhas
+            const sobrU = sobr.length ? max(sobr, p => p.u) : (olhos.length ? max(olhos, p => p.u) + 0.04 * alt : topoU - 0.3 * alt);
+            const olhoBaixo = olhos.length ? min(olhos, p => p.u) : sobrU - 0.08 * alt;
+            const olhoFrente = olhos.length ? min(olhos, p => p.f) : max(pele, p => p.f) - 0.05 * alt;
+            const centroL = olhos.length ? (min(olhos, p => p.l) + max(olhos, p => p.l)) / 2 : (min(pele, p => p.l) + max(pele, p => p.l)) / 2;
+            const aroU = sobrU + t.elmo.testa * alt;
+            // largura e fundura do crânio (cabelo incluído) acima do aro; percentis, para um rabo de cavalo não esticar o elmo
+            const acima = todos.filter(p => p.u > aroU - 0.03 * alt);
+            const perc = (a, q) => { const v = a.slice().sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))]; };
+            const l0 = min(acima, p => p.l), l1 = max(acima, p => p.l);
+            const f0 = perc(acima.map(p => p.f), 0.01), f1 = max(acima, p => p.f);
+            const largura = (l1 - l0) * t.elmo.folga, fundura = (f1 - f0) * t.elmo.folga * 1.04;
+            const cL = (l0 + l1) / 2, cF = (f0 + f1) / 2;
+            // nasal: reta do aro (testa) até a ponta do nariz, por cima do contorno do rosto
+            const meioFace = pele.filter(p => Math.abs(p.l - centroL) < 0.07 * alt);
+            const narizPts = meioFace.filter(p => p.u < sobrU && p.u > olhoBaixo - 0.22 * alt);
+            const ponta = narizPts.reduce((r, p) => (!r || p.f > r.f ? p : r), null) ?? { u: olhoBaixo - 0.1 * alt, f: olhoFrente };
+            const nasal = [V(centroL - cL, 0.01 * alt, fundura / 2), V(centroL - cL, ponta.u - aroU, ponta.f - cF + e * 1.2)];
+            // bochecheiras: ao lado das orelhas, atrás dos olhos, até a altura da boca
+            const baixoCara = olhoBaixo - t.elmo.bochecha * alt;
+            const zIni = min(pele, p => p.f), zFim = olhoFrente - 0.05 * alt;
+            const zMeio = (zIni + zFim) / 2 + 0.06 * alt, comp = (zFim - zIni) * 0.4;
+            const bochechas = [-1, 1].map(lado => {
+                const lat = pele.filter(p => Math.abs(p.f - zMeio) < comp / 2 && p.u < aroU && p.u > baixoCara && Math.sign(p.l - centroL) === lado);
+                const lado0 = lat.length ? max(lat, p => Math.abs(p.l - centroL)) : (largura / 2);
+                return { x: centroL - cL + lado * (lado0 + e * 0.5), alto: aroU - baixoCara, comp, z: zMeio - cF };
             });
-            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(lat, eixo, fz);
-            // a base da cúpula fica na testa, acima dos olhos; a cúpula sobe até passar um pouco do alto da cabeça
-            suporte.position = baseCab
-                .add(eixo.scale(topo - alt * t.elmo.cobre))
-                .add(lat.scale((l0 + l1) / 2))
-                .add(fz.scale((f0 + f1) / 2));
-            suporte.setParent(nos.get("Head"));
+            const suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
+                largura, fundura, altura: topoU + 0.015 * alt - aroU, e, nasal, bochechas, nuca: t.elmo.nuca * alt,
+            });
+            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
+            suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));
+            suporte.parent = osso;
         }
     }
     if (!grupos["Sword_Idle"]) pegada.dispose();
