@@ -17,22 +17,29 @@ export const ALTURA = 0.85;
  *  tinta: material -> "reino" (cor do reino) ou uma cor fixa; maos: o que cada mão segura;
  *  poses: animação parada, andando e trabalhando.
  */
+// guarda: para onde apontam o braço e o antebraço, em [cima, frente, fora] (fora = para o lado da mão)
+//  arma: cotovelo junto do corpo, mão na frente da cintura, arma de pé
+//  escudo: antebraço na frente do peito, escudo virado para o inimigo
+const GUARDA_ARMA = { braco: [-0.85, 0.3, 0.3], antebraco: [0.35, 0.9, 0.05] };
+const GUARDA_ESCUDO = { braco: [-0.75, 0.45, 0.3], antebraco: [0.2, 0.85, -0.35] };
+
 export const TIPOS = {
     Batedor: {
         roupa: "roupa-pedra.glb", cabecas: ["Beach_Head", "cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:LightBrown": "#5a3f26", "roupa:Red_Dark": "reino", "roupa:White": "#6b4a2b" },
-        maos: { R: { arq: "taco.glb", tam: 0.75, pega: -0.4, frente: 0.35, cima: 0.95 } },
+        maos: { R: { arq: "taco.glb", tam: 0.75, pega: -0.4, frente: 0.35, cima: 0.95, guarda: GUARDA_ARMA } },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Guerreiro: {
         roupa: "roupa-armadura.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:Blue": "reino", "escudo:LightWood": "reino", "escudo:DarkWood": "reino-escuro" },
-        maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4 }, L: { arq: "escudo.glb", tam: 0.62, escudo: true } },
-        // elmo: um para cada cabeça, medido nela.
-        //  modelo: "aberto" (feito por código, rosto à mostra, com nasal) ou "fechado" (elmo do cavaleiro, cobre o rosto)
-        //  folga: quanto é maior que o crânio; cobre: quanto da cabeça ele desce (fração da altura);
-        //  folgaTopo: espaço acima do cabelo; semElmo: cabeças que vão sem elmo (ex.: ["Casual2_Head"])
-        elmo: { modelo: "aberto", arq: "elmo.glb", folga: 1.2, cobre: 0.42, folgaTopo: 0.09, recuo: 0, virar: true, semElmo: [] },
+        maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4, frente: 0.45, cima: 0.9, guarda: GUARDA_ARMA },
+                L: { arq: "escudo.glb", tam: 0.56, escudo: true, guarda: GUARDA_ESCUDO } },
+        // elmo: um para cada cabeça, medido nela (feito por código em elmoAberto).
+        //  folga: quanto é maior que o crânio; cobre: quanto da cabeça a cúpula desce (fração da altura);
+        //  folgaTopo: espaço acima do cabelo; bochecha: quanto as bochecheiras descem;
+        //  semElmo: cabeças que vão sem elmo (ex.: ["Casual2_Head"])
+        elmo: { folga: 1.2, cobre: 0.3, folgaTopo: 0.1, bochecha: 0.5, semElmo: [] },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     Construtor: {
@@ -135,39 +142,55 @@ function apontar(osso, ponta, alvo) {
 }
 
 /**
- * Elmo aberto de metal (cúpula, aro e nasal), já do tamanho do crânio medido.
- * O "suporte" fica com a base do elmo na origem; y = para cima, z = para a frente do rosto.
+ * Elmo de metal com bochecheiras: cúpula, aro, nasal, duas placas nas bochechas e uma aba na nuca.
+ * Protege a cabeça e os lados do rosto, mas deixa olhos, nariz e boca à mostra (cada pessoa continua reconhecível).
+ * Já vem do tamanho do crânio medido. O "suporte" tem a base da cúpula na origem; y = cima, z = frente do rosto.
  */
-function elmoAberto(scene, corpo, nome, { largura, fundura, altura, nasal }) {
+function elmoAberto(scene, corpo, nome, { largura, fundura, altura, nasal, bochecha, nuca }) {
     const suporte = new BABYLON.TransformNode(nome, scene);
-    const metal = new BABYLON.PBRMaterial(nome + ":metal", scene);
-    metal.albedoColor = new BABYLON.Color3(0.42, 0.43, 0.45); metal.metallic = 0.85; metal.roughness = 0.42;
-    const escuro = new BABYLON.PBRMaterial(nome + ":aro", scene);
-    escuro.albedoColor = new BABYLON.Color3(0.25, 0.24, 0.23); escuro.metallic = 0.8; escuro.roughness = 0.5;
-    // cúpula um pouco pontuda (como os elmos antigos)
-    const cupula = BABYLON.MeshBuilder.CreateSphere(nome + "_cupula", { diameter: 1, segments: 10, slice: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    const ferro = new BABYLON.PBRMaterial(nome + ":ferro", scene);
+    ferro.albedoColor = new BABYLON.Color3(0.34, 0.35, 0.36); ferro.metallic = 0.75; ferro.roughness = 0.58;
+    const bronze = new BABYLON.PBRMaterial(nome + ":bronze", scene);
+    bronze.albedoColor = new BABYLON.Color3(0.42, 0.31, 0.17); bronze.metallic = 0.8; bronze.roughness = 0.5;
+    const partes = [];
+    const parte = (m, mat) => { m.material = mat; partes.push(m); return m; };
+    const dupla = BABYLON.Mesh.DOUBLESIDE;
+    // cúpula
+    const cupula = parte(BABYLON.MeshBuilder.CreateSphere(nome + "_cupula", { diameter: 1, segments: 12, slice: 0.5, sideOrientation: dupla }, scene), ferro);
     cupula.scaling = V(largura, altura * 2, fundura);
-    cupula.material = metal;
-    // aro na testa
-    const aro = BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: 1, thickness: 0.06, tessellation: 20 }, scene);
+    // aro de bronze na testa
+    const aro = parte(BABYLON.MeshBuilder.CreateTorus(nome + "_aro", { diameter: 1, thickness: 0.05, tessellation: 24 }, scene), bronze);
     aro.scaling = V(largura * 1.02, 1, fundura * 1.02);
-    aro.position.y = 0.01;
-    aro.material = escuro;
-    // nasal (protege o nariz) e a crista de cima
-    const nas = BABYLON.MeshBuilder.CreateBox(nome + "_nasal", { width: largura * 0.1, height: nasal, depth: largura * 0.05 }, scene);
-    nas.position = V(0, -nasal / 2 + 0.01, fundura / 2 + largura * 0.01);
-    nas.material = escuro;
-    // crista: um friso que segue a curva da cúpula, da testa até a nuca
+    // pedaço de cilindro aberto em volta da cabeça: "centro" é o ângulo do meio (90° = frente), "abre" é a largura em graus
+    const placa = (n, centro, abre, alto, embaixo) => {
+        const arc = abre / 360;
+        const m = parte(BABYLON.MeshBuilder.CreateCylinder(nome + "_" + n, {
+            height: alto, diameterTop: 1, diameterBottom: embaixo, tessellation: 24, arc, enclose: false,
+            cap: BABYLON.Mesh.NO_CAP, sideOrientation: dupla }, scene), ferro);
+        m.rotation.y = -arc * Math.PI - centro * Math.PI / 180;
+        const s = new BABYLON.TransformNode(nome + "_" + n + "_s", scene);
+        m.parent = s; s.scaling = V(largura * 0.98, 1, fundura * 0.98); s.position.y = -alto / 2 + 0.002;
+        s.parent = suporte; corpo.transformNodes.push(s);
+        return m;
+    };
+    // bochecheiras: descem dos lados até o queixo, fechando um pouco embaixo; o meio do rosto fica livre
+    placa("bochechaA", 90 - 70, 50, bochecha, 0.88);
+    placa("bochechaB", 90 + 70, 50, bochecha, 0.88);
+    // aba da nuca: abre para fora, como nos elmos antigos
+    placa("nuca", -90, 200, nuca, 1.1);
+    // nasal: uma tira que desce pelo nariz
+    const nas = parte(BABYLON.MeshBuilder.CreateBox(nome + "_nasal", { width: largura * 0.09, height: nasal, depth: largura * 0.04 }, scene), bronze);
+    nas.position = V(0, -nasal / 2 + 0.005, fundura / 2 + largura * 0.015);
+    // friso que segue a curva da cúpula, da testa até a nuca
     const arco = [];
     for (let i = 0; i <= 12; i++) {
         const a = 0.25 + (Math.PI - 0.5) * i / 12;
         arco.push(V(0, altura * Math.sin(a) + largura * 0.012, fundura / 2 * Math.cos(a)));
     }
-    const crista = BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: largura * 0.035, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene);
-    crista.material = escuro;
-    for (const m of [cupula, aro, nas, crista]) { m.parent = suporte; m.isPickable = false; corpo.meshes.push(m); }
+    parte(BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: largura * 0.03, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
+    for (const m of partes) { if (!m.parent) m.parent = suporte; m.isPickable = false; corpo.meshes.push(m); }
     corpo.transformNodes.push(suporte);
-    corpo.materials.push(metal, escuro);
+    corpo.materials.push(ferro, bronze);
     return suporte;
 }
 
@@ -217,7 +240,7 @@ export async function montarMolde(scene, pasta, tipo) {
     const ombroR = nos.get("UpperArm.R").getAbsolutePosition(), ombroL = nos.get("UpperArm.L").getAbsolutePosition();
     const direita = ombroR.subtract(ombroL); direita.y = 0; direita.normalize();
     const cima = V(0, 1, 0);
-    const frente = BABYLON.Vector3.Cross(cima, direita).normalize();
+    const frente = BABYLON.Vector3.Cross(direita, cima).normalize(); // conferido medindo: a cabeça fica à frente do peito
     // aplica um quadro de uma animação na hora (sem esperar a cena desenhar)
     const aplicar = g => {
         for (const ta of g.targetedAnimations) ta.target[ta.animation.targetProperty] = ta.animation.evaluate(g.from);
@@ -235,17 +258,19 @@ export async function montarMolde(scene, pasta, tipo) {
         for (const n of corpo.transformNodes) n.computeWorldMatrix(true);
     }
 
-    // braço do escudo: antebraço levantado na frente do corpo, como quem se protege
+    // braços em guarda: quem segura arma ou escudo fica com eles na frente do corpo, em todas as poses
     const bracoFixo = new Map();
+    const rumo = ([c, f, o], fora) => cima.scale(c).add(frente.scale(f)).add(fora.scale(o)).normalize();
     for (const [lado, m] of Object.entries(t.maos)) {
-        if (!m.escudo) continue;
+        if (!m.guarda) continue;
         const fora = lado === "L" ? direita.scale(-1) : direita;
         const sup = nos.get("UpperArm." + lado), ant = nos.get("LowerArm." + lado), mao = nos.get("Hand." + lado);
-        apontar(sup, ant, cima.scale(-0.75).add(frente.scale(0.55)).add(fora.scale(0.25)).normalize());
-        apontar(ant, mao, frente.scale(0.75).add(fora.scale(-0.6)).add(cima.scale(0.25)).normalize());
+        apontar(sup, ant, rumo(m.guarda.braco, fora));
+        apontar(ant, mao, rumo(m.guarda.antebraco, fora));
         for (const n of corpo.transformNodes) n.computeWorldMatrix(true);
         bracoFixo.set(sup, sup.rotationQuaternion.clone()); bracoFixo.set(ant, ant.rotationQuaternion.clone());
         bracoFixo.set(mao, mao.rotationQuaternion.clone());
+        if (!m.escudo) continue;
         // mão do escudo fechada como a da arma (a pose de luta só fecha a direita)
         for (const [nome, no] of nos) if (DEDOS.test(nome) && nome.endsWith("." + lado)) {
             const par = nos.get(nome.replace(/\.(L|R)$/, lado === "L" ? ".R" : ".L"));
@@ -265,15 +290,14 @@ export async function montarMolde(scene, pasta, tipo) {
         r.scaling.scaleInPlace(k);
         if (m.escudo) {
             // escudo preso no antebraço, de frente para o inimigo e um pouco para fora
-            const cot = pos("LowerArm." + lado), pul = pos("Hand." + lado);
-            const meio = cot.add(pul.subtract(cot).scale(0.6));
+            // o punho fica atrás do escudo, segurando a alça
+            const meio = pos("Index2." + lado).add(pos("Pinky2." + lado)).add(pos("Middle3." + lado)).add(pos("Ring3." + lado)).scale(0.25);
             const fora = lado === "L" ? direita.scale(-1) : direita;
-            const normal = frente.scale(0.85).add(fora.scale(0.35)).normalize();
-            const atras = normal.scale(-1); // a frente do escudo é o -Z do modelo
-            const x = BABYLON.Vector3.Cross(cima, atras).normalize();
-            const y = BABYLON.Vector3.Cross(atras, x).normalize();
-            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(x, y, atras);
-            suporte.position = meio.add(normal.scale(0.08));
+            const normal = frente.scale(0.9).add(fora.scale(0.3)).normalize();
+            const x = BABYLON.Vector3.Cross(cima, normal).normalize();
+            const y = BABYLON.Vector3.Cross(normal, x).normalize();
+            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(x, y, normal);
+            suporte.position = meio.add(normal.scale(m.frenteDoPunho ?? 0.07));
             suporte.setParent(nos.get("LowerArm." + lado));
         } else {
             // cabo dentro do punho fechado; a arma aponta para a frente e para cima
@@ -317,36 +341,18 @@ export async function montarMolde(scene, pasta, tipo) {
             const cranio = pts.filter((p, k) => cima[k] > topo - 0.45 * alt);
             const faixa = eixoV => { const v = cranio.map(p => BABYLON.Vector3.Dot(p.subtract(baseCab), eixoV)); return [Math.min(...v), Math.max(...v)]; };
             const [l0, l1] = faixa(lat), [f0, f1] = faixa(fz);
-            const dirZ = fz.scale(t.elmo.virar ? -1 : 1); // a frente do modelo do elmo fechado é o -Z
-            let suporte;
-            if (t.elmo.modelo === "aberto") {
-                // elmo aberto (com nasal), feito aqui do tamanho exato do crânio: o rosto fica à mostra
-                suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
-                    largura: (l1 - l0) * t.elmo.folga, fundura: (f1 - f0) * t.elmo.folga,
-                    altura: alt * (t.elmo.cobre + t.elmo.folgaTopo), nasal: alt * 0.2,
-                });
-                suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
-                    BABYLON.Vector3.Cross(eixo, fz).normalize(), eixo, fz);
-                // a base do elmo fica na testa; a cúpula sobe até passar um pouco do alto da cabeça
-                suporte.position = baseCab
-                    .add(eixo.scale(topo - alt * t.elmo.cobre))
-                    .add(lat.scale((l0 + l1) / 2))
-                    .add(fz.scale((f0 + f1) / 2 + t.elmo.recuo * (f1 - f0)));
-            } else {
-                // elmo fechado (modelo do cavaleiro): cobre a cabeça toda
-                const item = await carregarItem(scene, pasta, t.elmo.arq, "elmo@" + nomeBase, corpo);
-                suporte = item.suporte;
-                const { min, max } = item.raiz.getHierarchyBoundingVectors(true);
-                const k = (l1 - l0) * t.elmo.folga / (max.x - min.x);
-                item.raiz.scaling.scaleInPlace(k);
-                const altElmo = (max.y - min.y) * k;
-                suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(
-                    BABYLON.Vector3.Cross(eixo, dirZ).normalize(), eixo, dirZ);
-                suporte.position = baseCab
-                    .add(eixo.scale(topo + t.elmo.folgaTopo * alt - altElmo / 2))
-                    .add(lat.scale((l0 + l1) / 2))
-                    .add(fz.scale((f0 + f1) / 2 + t.elmo.recuo * (f1 - f0)));
-            }
+            // elmo feito aqui do tamanho exato do crânio: protege cabeça, bochechas e nuca, e o rosto fica à mostra
+            const suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
+                largura: (l1 - l0) * t.elmo.folga, fundura: (f1 - f0) * t.elmo.folga,
+                altura: alt * (t.elmo.cobre + t.elmo.folgaTopo), nasal: alt * 0.24,
+                bochecha: alt * t.elmo.bochecha, nuca: alt * 0.3,
+            });
+            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(lat, eixo, fz);
+            // a base da cúpula fica na testa, acima dos olhos; a cúpula sobe até passar um pouco do alto da cabeça
+            suporte.position = baseCab
+                .add(eixo.scale(topo - alt * t.elmo.cobre))
+                .add(lat.scale((l0 + l1) / 2))
+                .add(fz.scale((f0 + f1) / 2));
             suporte.setParent(nos.get("Head"));
         }
     }
