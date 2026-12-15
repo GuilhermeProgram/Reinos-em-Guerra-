@@ -100,8 +100,8 @@ function desenhar(dados) {
     for (const u of dados.unidades ?? []) {
         const t = tropas.get(u.id);
         const p = mundo(u.q, u.r);
-        if (!t) { tropas.set(u.id, { x: p.x, y: p.y, dono: u.dono, tipo: u.tipo, ocupada: u.ocupada }); continue; }
-        t.ocupada = u.ocupada; t.tipo = u.tipo;
+        if (!t) { tropas.set(u.id, { x: p.x, y: p.y, dono: u.dono, tipo: u.visual, ocupada: u.ocupada }); continue; }
+        t.ocupada = u.ocupada; t.tipo = u.visual;
         if (!t.caminho) { t.x = p.x; t.y = p.y; }
     }
     if (dados.centralizar && dados.reinos.length) {

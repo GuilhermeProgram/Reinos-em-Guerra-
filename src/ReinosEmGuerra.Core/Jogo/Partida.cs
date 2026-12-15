@@ -24,22 +24,62 @@ public sealed class Partida
     private readonly Random _sorte;
     private int _proximoId = 1;
 
-    public Partida(MapaDoMundo mapa, int semente = 0)
+    private readonly ImperadorId? _reino;
+
+    public Partida(MapaDoMundo mapa, int semente = 0, ImperadorId? reino = null)
     {
+        _reino = reino;
         _sorte = new Random(semente * 7 + 3);
         Mapa = mapa;
         Capital = mapa.Reinos[0].Capital;
         // começa pequeno: só a capital e os vizinhos de terra
         _territorio = [Capital, .. Capital.Vizinhos().Where(h => mapa.Em(h)?.Terreno.EhTerra() == true)];
         Tesouro = new Tesouro(new Recursos(Ouro: 20, Comida: 0));
-        // o primeiro batedor (idade da pedra, com um taco) começa ao lado da aldeia, pronto para explorar
+        // o primeiro guerreiro (Idade da Pedra: um batedor com bastão) começa ao lado da aldeia, pronto para explorar
         var inicio = Capital.Vizinhos().FirstOrDefault(h => mapa.Em(h)?.Terreno == Terreno.Campo, Capital);
-        _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Batedor, dono: 0, inicio));
+        _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, inicio, TropaAtual));
         EspalharAventuras(new Random(semente + 101));
         AtualizarVisao();
     }
 
-    public static Partida Nova(int semente) => new(GeradorDeMapa.Gerar(semente), semente);
+    public static Partida Nova(int semente, ImperadorId? reino = null) => new(GeradorDeMapa.Gerar(semente), semente, reino);
+
+    // ---------------- Eras ----------------
+
+    /// <summary>
+    /// A era do mundo: avança sozinha com os turnos (<see cref="Custos.TurnosPorEra"/> por era),
+    /// quer o jogador tenha pesquisado ou não.
+    /// </summary>
+    public Era EraDaPartida => (Era)Math.Min((Turno - 1) / Custos.TurnosPorEra, (int)Era.Futuro);
+
+    /// <summary>A era da tecnologia do jogador: só sobe quando ele pesquisa, e nunca passa da era do mundo.</summary>
+    public Era Tecnologia { get; private set; } = Era.Pedra;
+
+    /// <summary>A tropa que o castelo treina agora (a da tecnologia do jogador, com a exclusiva do reino se houver).</summary>
+    public Tropa TropaAtual => LinhaDoGuerreiro.Para(Tecnologia, _reino);
+
+    /// <summary>Por que não dá para pesquisar a próxima era agora (nulo = pode).</summary>
+    public string? PorQueNaoPesquisa()
+    {
+        if (Tecnologia.Proxima() is not { } proxima) return "Já é a última era.";
+        if (proxima > EraDaPartida) return $"O mundo ainda não chegou à {proxima.Nome()}.";
+        var custo = Custos.Pesquisa(proxima);
+        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
+    /// <summary>
+    /// Pesquisa a próxima era (provisório, direto no castelo; o plano é fazer isso numa zona de pesquisa).
+    /// </summary>
+    public bool Pesquisar()
+    {
+        if (PorQueNaoPesquisa() is not null) return false;
+        var proxima = Tecnologia.Proxima()!.Value;
+        if (!Tesouro.TentarGastar(Custos.Pesquisa(proxima))) return false;
+        Tecnologia = proxima;
+        _eventos.Add($"Pesquisa concluída: o reino agora conhece a {proxima.Nome()}. Novos guerreiros: {TropaAtual.Nome}.");
+        return true;
+    }
 
     // ---------------- Aventuras ----------------
 
@@ -119,9 +159,9 @@ public sealed class Partida
                 && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, onde);
             if (UnidadeEm(vaga) is null)
             {
-                var tipo = Nivel >= NivelDaVila.Vila ? TipoDeUnidade.Guerreiro : TipoDeUnidade.Batedor;
-                _unidades.Add(new Unidade(_proximoId++, tipo, dono: 0, vaga));
-                _eventos.Add($"Um {tipo.ToString().ToLowerInvariant()} perdido {lugar} se juntou ao reino!");
+                var perdido = new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, vaga, TropaAtual);
+                _unidades.Add(perdido);
+                _eventos.Add($"Um {perdido.Nome.ToLowerInvariant()} perdido {lugar} se juntou ao reino!");
             }
             else _eventos.Add($"Só poeira e ossos {lugar}.");
         }
@@ -132,20 +172,21 @@ public sealed class Partida
     /// <summary>Quem está sendo treinado no castelo (um por vez).</summary>
     public Recrutamento? Recrutando { get; private set; }
 
+    /// <summary>Quanto custa treinar este tipo agora (o guerreiro custa o da tropa da era do jogador).</summary>
+    public Recursos CustoDeRecrutar(TipoDeUnidade tipo) => tipo == TipoDeUnidade.Guerreiro ? TropaAtual.Custo : Custos.Construtor;
+
     public string? PorQueNaoRecruta(TipoDeUnidade tipo)
     {
-        if (Recrutando is not null) return $"O castelo já está treinando um {Recrutando.Tipo.ToString().ToLowerInvariant()}.";
-        if (Nivel < Custos.NivelParaRecrutar(tipo))
-            return $"Precisa de espada e escudo: a capital precisa ser pelo menos {Custos.NivelParaRecrutar(tipo).ComArtigo()}.";
-        var custo = Custos.Recrutar(tipo);
+        if (Recrutando is not null) return $"O castelo já está treinando um {Recrutando.Nome.ToLowerInvariant()}.";
+        var custo = CustoDeRecrutar(tipo);
         if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
         return null;
     }
 
     public bool Recrutar(TipoDeUnidade tipo)
     {
-        if (PorQueNaoRecruta(tipo) is not null || !Tesouro.TentarGastar(Custos.Recrutar(tipo))) return false;
-        Recrutando = new Recrutamento(tipo, Custos.TurnosParaRecrutar(tipo));
+        if (PorQueNaoRecruta(tipo) is not null || !Tesouro.TentarGastar(CustoDeRecrutar(tipo))) return false;
+        Recrutando = new Recrutamento(tipo, Custos.TurnosParaRecrutar(tipo), tipo == TipoDeUnidade.Guerreiro ? TropaAtual : null);
         return true;
     }
 
@@ -194,7 +235,13 @@ public sealed class Partida
             if (t.Tipo == TipoDeTarefa.ConstruirCasa)
             {
                 _casas[t.Onde] = 0;
-                _eventos.Add("O construtor terminou uma casa: +1 ouro e +1 comida por turno.");
+                u.CasasFeitas++;
+                if (u.CasasFeitas >= Custos.CasasPorConstrutor)
+                {
+                    _unidades.Remove(u);
+                    _eventos.Add("O construtor terminou a segunda casa e foi morar nela: ele sai do jogo. Para mais casas, treine outro construtor.");
+                }
+                else _eventos.Add($"O construtor terminou uma casa ({u.CasasFeitas} de {Custos.CasasPorConstrutor}): +1 ouro e +1 comida por turno.");
             }
             else TerminarExploracao(u, t.Onde);
         }
@@ -207,7 +254,7 @@ public sealed class Partida
                 Recrutando = null;
                 var vaga = Capital.Vizinhos().Prepend(Capital).FirstOrDefault(h => Mapa.Em(h) is { } c && c.Terreno.EhTerra()
                     && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, Capital);
-                var nova = new Unidade(_proximoId++, rec.Tipo, dono: 0, vaga);
+                var nova = new Unidade(_proximoId++, rec.Tipo, dono: 0, vaga, rec.Tropa);
                 _unidades.Add(nova);
                 _eventos.Add($"Um novo {nova.Nome.ToLowerInvariant()} saiu do castelo.");
             }
@@ -335,7 +382,12 @@ public sealed class Partida
         }
 
         var antes = _explorados.Count;
+        var eraAntes = EraDaPartida;
         Turno++;
+        if (EraDaPartida != eraAntes)
+            _eventos.Add(Tecnologia < EraDaPartida
+                ? $"O mundo entrou na {EraDaPartida.Nome()}! Sua tecnologia ainda é a da {Tecnologia.Nome()}: pesquise para acompanhar."
+                : $"O mundo entrou na {EraDaPartida.Nome()}.");
         AtualizarVisao();
         if (_explorados.Count > antes)
             _eventos.Add($"{_explorados.Count - antes} hexágonos novos descobertos.");

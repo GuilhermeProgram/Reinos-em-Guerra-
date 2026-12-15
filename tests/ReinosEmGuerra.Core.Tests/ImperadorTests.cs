@@ -25,8 +25,11 @@ public class ImperadorTests
     [Fact]
     public void Eras_avancam_em_ordem_e_param_na_ultima()
     {
+        Assert.Equal(Era.Antiga, Era.Pedra.Proxima());
         Assert.Equal(Era.Medieval, Era.Antiga.Proxima());
         Assert.Equal(Era.Polvora, Era.Medieval.Proxima());
-        Assert.Null(Era.Polvora.Proxima());
+        Assert.Equal(Era.Futuro, Era.Polvora.Proxima());
+        Assert.Null(Era.Futuro.Proxima());
+        Assert.Equal(5, Enum.GetValues<Era>().Length);
     }
 }

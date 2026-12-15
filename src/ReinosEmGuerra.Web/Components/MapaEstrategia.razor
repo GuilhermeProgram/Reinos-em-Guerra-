@@ -57,6 +57,7 @@
 
         <div class="barra-reino" role="status">
             <span class="turno">Turno @partida.Turno</span>
+            <span title="A era do mundo avança sozinha com os turnos; a tecnologia só avança quando você pesquisa"><Icone Nome="obra" /> Mundo: @partida.EraDaPartida.Nome() · Tecnologia: @partida.Tecnologia.Nome()</span>
             <span title="Tamanho da capital"><Icone Nome="capital" /> @partida.Nivel.Nome()</span>
             @if (partida.ObraAtual is { } ob)
             {
@@ -84,7 +85,7 @@
         {
             <aside class="mapa-info" aria-live="polite">
                 <h3>@tropa.Nome</h3>
-                <p>Do reino de @Imperador</p>
+                <p>@(tropa.Tropa is { } tp ? $"{tp.Equipamento} · {tp.Era.Nome()}{(tp.EhExclusiva ? " · tropa exclusiva do reino" : "")}" : $"Casas construídas: {tropa.CasasFeitas} de {Custos.CasasPorConstrutor}") · Do reino de @Imperador</p>
                 <dl>
                     <dt>Movimento</dt><dd>@tropa.MovimentoRestante de @tropa.MovimentoMaximo</dd>
                     <dt>Vida</dt><dd>@tropa.Vida de @tropa.VidaMaxima</dd>
@@ -141,21 +142,33 @@
                         <p><strong>Treinar no castelo</strong></p>
                         @if (partida.Recrutando is { } rec)
                         {
-                            <p class="destaque">Treinando um @rec.Tipo.ToString().ToLowerInvariant(): falta@(rec.TurnosRestantes > 1 ? "m" : "") @rec.TurnosRestantes turno@(rec.TurnosRestantes > 1 ? "s" : "").</p>
+                            <p class="destaque">Treinando um @rec.Nome.ToLowerInvariant(): falta@(rec.TurnosRestantes > 1 ? "m" : "") @rec.TurnosRestantes turno@(rec.TurnosRestantes > 1 ? "s" : "").</p>
                         }
                         else
                         {
                             <div class="recrutar">
-                                @foreach (var tipo in new[] { TipoDeUnidade.Batedor, TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
+                                @foreach (var tipo in new[] { TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
                                 {
                                     <button type="button" class="voltar" disabled="@(partida.PorQueNaoRecruta(tipo) is not null || _animando)"
                                             title="@(partida.PorQueNaoRecruta(tipo) ?? "")" @onclick="() => Agir(() => partida.Recrutar(tipo))">
-                                        @tipo.ToString()
-                                        <small>@Custos.Recrutar(tipo).Ouro ouro · @Custos.TurnosParaRecrutar(tipo) turnos</small>
+                                        @(tipo == TipoDeUnidade.Guerreiro ? partida.TropaAtual.Nome : "Construtor")
+                                        <small>@partida.CustoDeRecrutar(tipo).Ouro ouro · @Custos.TurnosParaRecrutar(tipo) turnos</small>
                                     </button>
                                 }
                             </div>
                         }
+                    </div>
+                    <div class="evoluir">
+                        <p><strong>Pesquisar (provisório)</strong><br />
+                            Tecnologia: @partida.Tecnologia.Nome()@(partida.Tecnologia.Proxima() is { } pr ? $" · próxima: {pr.Nome()} por {Custos.Pesquisa(pr).Ouro} de ouro" : "")<br />
+                            Seu guerreiro agora: @partida.TropaAtual.Nome (@partida.TropaAtual.Equipamento)</p>
+                        @if (partida.PorQueNaoPesquisa() is { } motivoPesquisa)
+                        {
+                            <p class="nota">@motivoPesquisa</p>
+                        }
+                        <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoPesquisa() is not null || _animando)" @onclick="() => Agir(() => partida.Pesquisar())">
+                            Pesquisar próxima era
+                        </button>
                     </div>
                     @if (partida.ObraAtual is { } obra)
                     {
@@ -264,7 +277,7 @@
         _imperadorAplicado = Imperador;
         _selecionada = null;
         _tropa = null;
-        _partida = Imperador is null ? null : Partida.Nova(Random.Shared.Next(1, 100_000));
+        _partida = Imperador is null ? null : Partida.Nova(Random.Shared.Next(1, 100_000), ReinosEmGuerra.Core.Imperador.Todos.FirstOrDefault(i => i.Nome == Imperador)?.Id);
         _renda = _partida?.RendaPorTurno() ?? Recursos.Nenhum;
         // primeiro o modo (câmera), depois o desenho: assim a partida já começa olhando para a capital
         foreach (var m in Prontos())
@@ -415,7 +428,7 @@
                 obra = r.Id == 0 && partida?.ObraAtual is not null,
                 casasManuais = r.Id == 0 && partida is not null,   // no nosso reino, casa é com o construtor
             }),
-            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono, tipo = u.Tipo.ToString(), ocupada = u.Ocupada }),
+            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono, tipo = u.Tipo.ToString(), visual = u.Visual, era = (int)(u.Tropa?.Era ?? 0), ocupada = u.Ocupada }),
         };
     }
 

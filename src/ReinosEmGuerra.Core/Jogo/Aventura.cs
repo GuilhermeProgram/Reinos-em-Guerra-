@@ -20,19 +20,20 @@ public sealed record LocalDeAventura(TipoDeLocal Tipo, bool Explorado = false)
 /// <summary>Custos das ações do castelo e das tropas (um só lugar para ajustar o equilíbrio do jogo).</summary>
 public static class Custos
 {
-    public static Recursos Recrutar(TipoDeUnidade t) => t switch
-    {
-        TipoDeUnidade.Guerreiro => new(Ouro: 30, Comida: 0),
-        TipoDeUnidade.Batedor => new(Ouro: 15, Comida: 0),
-        _ => new(Ouro: 20, Comida: 0),
-    };
+    /// <summary>O construtor custa sempre o mesmo; o guerreiro custa o da tropa da era (veja <see cref="LinhaDoGuerreiro"/>).</summary>
+    public static Recursos Construtor => new(Ouro: 20, Comida: 0);
 
-    /// <summary>Tamanho mínimo da capital para treinar cada tropa (as armas melhoram com as eras).</summary>
-    public static NivelDaVila NivelParaRecrutar(TipoDeUnidade t) => t switch
-    {
-        TipoDeUnidade.Guerreiro => NivelDaVila.Vila,
-        _ => NivelDaVila.Aldeia,
-    };
+    /// <summary>Quantas casas um construtor levanta antes de sair do jogo.</summary>
+    public const int CasasPorConstrutor = 2;
+
+    /// <summary>Quantos turnos dura cada era da partida.</summary>
+    public const int TurnosPorEra = 20;
+
+    /// <summary>
+    /// Preço de pesquisar a era seguinte (provisório: depois a pesquisa será feita por cientistas
+    /// numa zona de pesquisa no mapa).
+    /// </summary>
+    public static Recursos Pesquisa(Era para) => new(Ouro: 40 * (int)para, Comida: 0);
 
     public static int TurnosParaRecrutar(TipoDeUnidade t) => 2;
 
@@ -44,4 +45,7 @@ public static class Custos
 }
 
 /// <summary>Um recrutamento em andamento no castelo.</summary>
-public sealed record Recrutamento(TipoDeUnidade Tipo, int TurnosRestantes);
+public sealed record Recrutamento(TipoDeUnidade Tipo, int TurnosRestantes, Tropa? Tropa = null)
+{
+    public string Nome => Tropa?.Nome ?? "Construtor";
+}

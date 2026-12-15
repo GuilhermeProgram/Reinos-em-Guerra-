@@ -471,10 +471,10 @@ function alturaDo(terreno) { return terreno === "Colina" ? 0.32 : 0; }
 
 function sincronizarUnidades(lista, porPos) {
     const ids = new Set(lista.map(u => u.id));
-    for (const [id, u] of unidades) if (!ids.has(id) || u.tipo !== lista.find(d => d.id === id)?.tipo) { u.tropa.dispose(); unidades.delete(id); }
+    for (const [id, u] of unidades) if (!ids.has(id) || u.tipo !== lista.find(d => d.id === id)?.visual) { u.tropa.dispose(); unidades.delete(id); }
     for (const dados of lista) {
         let u = unidades.get(dados.id);
-        if (!u) u = criarUnidade(dados.id, dados.tipo, dados.dono);
+        if (!u) u = criarUnidade(dados.id, dados.visual, dados.dono);
         if (u.andando) continue;
         definirPose(u.tropa, dados.ocupada ? "trabalhando" : "parado");
         const cel = porPos.get(dados.q + "," + dados.r);

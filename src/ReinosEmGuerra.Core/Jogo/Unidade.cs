@@ -3,10 +3,10 @@ using ReinosEmGuerra.Core.Mapa;
 namespace ReinosEmGuerra.Core.Jogo;
 
 /// <summary>
-/// Tipos de tropa. Os de luta seguem as eras: o batedor (taco, idade da pedra) existe desde a aldeia;
-/// o guerreiro (espada e escudo) só quando a capital já é uma vila.
+/// Tipos de tropa. O guerreiro é um só e evolui com as eras (veja <see cref="LinhaDoGuerreiro"/>):
+/// bastão na Idade da Pedra, lança, espada, mosquete... O construtor levanta casas.
 /// </summary>
-public enum TipoDeUnidade { Batedor, Guerreiro, Construtor }
+public enum TipoDeUnidade { Guerreiro, Construtor }
 
 public enum TipoDeTarefa { ConstruirCasa, Explorar }
 
@@ -20,10 +20,11 @@ public sealed record Tarefa(TipoDeTarefa Tipo, Hexagono Onde, int TurnosRestante
 /// </summary>
 public sealed class Unidade
 {
-    public Unidade(int id, TipoDeUnidade tipo, int dono, Hexagono posicao)
+    public Unidade(int id, TipoDeUnidade tipo, int dono, Hexagono posicao, Tropa? tropa = null)
     {
         Id = id;
         Tipo = tipo;
+        Tropa = tipo == TipoDeUnidade.Guerreiro ? tropa ?? LinhaDoGuerreiro.Para(Era.Pedra) : null;
         Dono = dono;
         Posicao = posicao;
         MovimentoRestante = MovimentoMaximo;
@@ -32,25 +33,31 @@ public sealed class Unidade
 
     public int Id { get; }
     public TipoDeUnidade Tipo { get; }
+
+    /// <summary>A versão do guerreiro (nome, equipamento, era). Nula para o construtor.</summary>
+    public Tropa? Tropa { get; }
+
+    /// <summary>Quantas casas este construtor já terminou. Ao terminar a segunda, ele sai do jogo.</summary>
+    public int CasasFeitas { get; internal set; }
+
+    /// <summary>
+    /// Qual desenho usar na tela. Só existe arte para o batedor (Idade da Pedra), o espadachim e o construtor;
+    /// as outras eras usam o espadachim até a arte própria ficar pronta.
+    /// </summary>
+    public string Visual => Tipo == TipoDeUnidade.Construtor ? "Construtor" : Tropa!.Era == Era.Pedra ? "Batedor" : "Guerreiro";
     public int Dono { get; }
     public Hexagono Posicao { get; internal set; }
 
     public int MovimentoMaximo => 2;
     public int MovimentoRestante { get; internal set; }
 
-    public int VidaMaxima => Tipo switch { TipoDeUnidade.Guerreiro => 12, TipoDeUnidade.Batedor => 8, _ => 6 };
+    public int VidaMaxima => Tropa?.Vida ?? 6;
     public int Vida { get; internal set; }
 
     /// <summary>Quantos hexágonos em volta a tropa enxerga (é ela quem explora o escuro).</summary>
     public int Visao => 1;
 
-    public string Nome => Tipo switch
-    {
-        TipoDeUnidade.Batedor => "Batedor",
-        TipoDeUnidade.Guerreiro => "Guerreiro",
-        TipoDeUnidade.Construtor => "Construtor",
-        _ => Tipo.ToString(),
-    };
+    public string Nome => Tropa?.Nome ?? "Construtor";
 
     /// <summary>O que a tropa está fazendo (nula = livre para andar).</summary>
     public Tarefa? Tarefa { get; internal set; }
