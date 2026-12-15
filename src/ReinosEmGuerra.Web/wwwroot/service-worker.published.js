@@ -39,19 +39,33 @@ async function onActivate(event) {
         .map(key => caches.delete(key)));
 }
 
+// Rede primeiro: com internet, o jogo sempre abre na versão mais nova (antes o cache respondia na hora com a
+// versão antiga e só depois o aplicativo recarregava, o que aparecia como "piscada" no menu).
+// O cache fica só como reserva: sem internet, ou se a rede demorar mais que o limite, usa o que foi guardado.
+const limiteDaRedeMs = 4000;
+
 async function onFetch(event) {
-    let cachedResponse = null;
-    if (event.request.method === 'GET') {
-        // For all navigation requests, try to serve index.html from cache,
-        // unless that request is for an offline resource.
-        // If you need some URLs to be server-rendered, edit the following check to exclude those URLs
-        const shouldServeIndexHtml = event.request.mode === 'navigate'
-            && !manifestUrlList.some(url => url === event.request.url);
+    if (event.request.method !== 'GET') return fetch(event.request);
 
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
-        const cache = await caches.open(cacheName);
-        cachedResponse = await cache.match(request);
-    }
+    // Pedidos de página (navegação) são atendidos com index.html, a não ser que sejam um arquivo do pacote.
+    const shouldServeIndexHtml = event.request.mode === 'navigate'
+        && !manifestUrlList.some(url => url === event.request.url);
+    const request = shouldServeIndexHtml ? 'index.html' : event.request;
 
-    return cachedResponse || fetch(event.request);
+    const cache = await caches.open(cacheName);
+    const guardado = await cache.match(request);
+    // O que não está no pacote offline (modelos 3D, motor 3D...) segue o caminho normal do navegador.
+    if (!guardado) return fetch(event.request);
+
+    try {
+        const resposta = await Promise.race([
+            fetch(event.request, { cache: 'no-cache' }),
+            new Promise((_, falhou) => setTimeout(() => falhou(new Error('rede lenta')), limiteDaRedeMs)),
+        ]);
+        if (resposta.ok) {
+            cache.put(request, resposta.clone()); // a próxima visita sem internet já abre esta versão
+            return resposta;
+        }
+    } catch { /* sem rede: usa o cache */ }
+    return guardado;
 }
