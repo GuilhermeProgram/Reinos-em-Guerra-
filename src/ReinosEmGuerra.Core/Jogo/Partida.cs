@@ -39,6 +39,7 @@ public sealed class Partida
         var inicio = Capital.Vizinhos().FirstOrDefault(h => mapa.Em(h)?.Terreno == Terreno.Campo, Capital);
         _unidades.Add(new Unidade(_proximoId++, TipoDeUnidade.Guerreiro, dono: 0, inicio, TropaAtual));
         EspalharAventuras(new Random(semente + 101));
+        EspalharZonaDePesquisa(new Random(semente + 303));
         AtualizarVisao();
     }
 
@@ -58,28 +59,9 @@ public sealed class Partida
     /// <summary>A tropa que o castelo treina agora (a da tecnologia do jogador, com a exclusiva do reino se houver).</summary>
     public Tropa TropaAtual => LinhaDoGuerreiro.Para(Tecnologia, _reino);
 
-    /// <summary>Por que não dá para pesquisar a próxima era agora (nulo = pode).</summary>
-    public string? PorQueNaoPesquisa()
-    {
-        if (Tecnologia.Proxima() is not { } proxima) return "Já é a última era.";
-        if (proxima > EraDaPartida) return $"O mundo ainda não chegou à {proxima.Nome()}.";
-        var custo = Custos.Pesquisa(proxima);
-        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
-        return null;
-    }
-
-    /// <summary>
-    /// Pesquisa a próxima era (provisório, direto no castelo; o plano é fazer isso numa zona de pesquisa).
-    /// </summary>
-    public bool Pesquisar()
-    {
-        if (PorQueNaoPesquisa() is not null) return false;
-        var proxima = Tecnologia.Proxima()!.Value;
-        if (!Tesouro.TentarGastar(Custos.Pesquisa(proxima))) return false;
-        Tecnologia = proxima;
-        _eventos.Add($"Pesquisa concluída: o reino agora conhece a {proxima.Nome()}. Novos guerreiros: {TropaAtual.Nome}.");
-        return true;
-    }
+    /// <summary>A tecnologia que o cientista está descobrindo agora (nula = nenhuma pesquisa em andamento).</summary>
+    public Era? PesquisaEmAndamento =>
+        _unidades.Any(u => u.Tarefa?.Tipo == TipoDeTarefa.Pesquisar) ? Tecnologia.Proxima() : null;
 
     // ---------------- Aventuras ----------------
 
@@ -103,6 +85,52 @@ public sealed class Partida
     }
 
     public IReadOnlyDictionary<Hexagono, LocalDeAventura> Locais => _locais;
+
+    // ---------------- Zona de pesquisa ----------------
+
+    private readonly HashSet<Hexagono> _zonas = [];
+
+    /// <summary>Onde o cientista pesquisa. É um acampamento de escavação, a poucos hexágonos da capital.</summary>
+    public IReadOnlySet<Hexagono> ZonasDePesquisa => _zonas;
+
+    /// <summary>Uma zona em campo ou colina, a 3 a 5 hexágonos da capital e que dá para alcançar por terra.</summary>
+    private void EspalharZonaDePesquisa(Random rnd)
+    {
+        var alcancaveis = Caminhos.Alcance(Mapa, Capital, 30, _ => false).Keys.ToHashSet();
+        var inimigas = Mapa.Reinos.Skip(1).Select(r => r.Capital).ToList();
+        var candidatas = Mapa.Celulas
+            .Where(c => c.Terreno is Terreno.Campo or Terreno.Colina
+                && Capital.DistanciaAte(c.Posicao) is >= 3 and <= 5
+                && inimigas.All(i => i.DistanciaAte(c.Posicao) >= 4)
+                && !_locais.ContainsKey(c.Posicao) && alcancaveis.Contains(c.Posicao))
+            .OrderBy(_ => rnd.Next()).ToList();
+        if (candidatas.Count > 0) _zonas.Add(candidatas[0].Posicao);
+    }
+
+    /// <summary>Por que este cientista não pode começar a pesquisar agora (nulo = pode).</summary>
+    public string? PorQueNaoPesquisa(Unidade u)
+    {
+        if (u.Tipo != TipoDeUnidade.Cientista) return "Só o cientista pesquisa.";
+        if (u.Ocupada) return "O cientista já está trabalhando.";
+        if (!_zonas.Contains(u.Posicao)) return "Leve o cientista até a zona de pesquisa.";
+        if (Tecnologia.Proxima() is not { } proxima) return "O reino já conhece todas as eras.";
+        if (PesquisaEmAndamento is not null) return "Já há uma pesquisa em andamento.";
+        if (proxima > EraDaPartida) return $"O mundo ainda não chegou à {proxima.Nome()}: não há o que descobrir.";
+        var custo = Custos.Pesquisa(proxima);
+        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
+    /// <summary>Paga e começa a pesquisar: o cientista fica na zona alguns turnos e, no fim, o reino ganha a próxima era.</summary>
+    public bool Pesquisar(Unidade u)
+    {
+        if (PorQueNaoPesquisa(u) is not null) return false;
+        var proxima = Tecnologia.Proxima()!.Value;
+        if (!Tesouro.TentarGastar(Custos.Pesquisa(proxima))) return false;
+        u.Tarefa = new Tarefa(TipoDeTarefa.Pesquisar, u.Posicao, Custos.TurnosDePesquisa(proxima));
+        u.MovimentoRestante = 0;
+        return true;
+    }
 
     public string? PorQueNaoExplora(Unidade u)
     {
@@ -173,7 +201,12 @@ public sealed class Partida
     public Recrutamento? Recrutando { get; private set; }
 
     /// <summary>Quanto custa treinar este tipo agora (o guerreiro custa o da tropa da era do jogador).</summary>
-    public Recursos CustoDeRecrutar(TipoDeUnidade tipo) => tipo == TipoDeUnidade.Guerreiro ? TropaAtual.Custo : Custos.Construtor;
+    public Recursos CustoDeRecrutar(TipoDeUnidade tipo) => tipo switch
+    {
+        TipoDeUnidade.Guerreiro => TropaAtual.Custo,
+        TipoDeUnidade.Construtor => Custos.Construtor,
+        _ => Custos.Cientista,
+    };
 
     public string? PorQueNaoRecruta(TipoDeUnidade tipo)
     {
@@ -201,6 +234,7 @@ public sealed class Partida
     {
         if (u.Tipo != TipoDeUnidade.Construtor) return "Só o construtor levanta casas.";
         if (u.Ocupada) return "O construtor já está trabalhando.";
+        if (_zonas.Contains(u.Posicao)) return "Não dá para construir na zona de pesquisa.";
         if (!_territorio.Contains(u.Posicao)) return "Casas só dentro do reino.";
         if (u.Posicao == Capital) return "Aqui já é a capital.";
         if (Mapa.Em(u.Posicao)!.Terreno != Terreno.Campo) return "Casas só em campo aberto.";
@@ -242,6 +276,14 @@ public sealed class Partida
                     _eventos.Add("O construtor terminou a segunda casa e foi morar nela: ele sai do jogo. Para mais casas, treine outro construtor.");
                 }
                 else _eventos.Add($"O construtor terminou uma casa ({u.CasasFeitas} de {Custos.CasasPorConstrutor}): +1 ouro e +1 comida por turno.");
+            }
+            else if (t.Tipo == TipoDeTarefa.Pesquisar)
+            {
+                if (Tecnologia.Proxima() is { } nova)
+                {
+                    Tecnologia = nova;
+                    _eventos.Add($"Pesquisa concluída! O reino agora conhece a {nova.Nome()}. Novos guerreiros: {TropaAtual.Nome}.");
+                }
             }
             else TerminarExploracao(u, t.Onde);
         }

@@ -122,6 +122,8 @@ export function todasAsReceitas() {
     r.caverna_vazia = chao([...monte, ["boca_caverna", 0, -0.16, 1, 0], ["rock_single_B", -0.1, -0.2, 1.8, 2], ["rock_single_A", 0.14, -0.24, 1.5, 4], ...pedras(502, 3, { longe: 0.62, maxDist: 0.85 })]);
     r.ruina = chao([["building_destroyed", 0, 0, 1, 2], ...pedras(601, 3, { longe: 0.5 })]);
     r.ruina_vazia = chao([["building_destroyed", 0, 0, 1, 2], ["resource_stone", 0.45, 0.35, 0.8, 1], ...pedras(602, 2, { longe: 0.5 })]);
+    // zona de pesquisa: acampamento de escavação (ruína antiga sendo estudada, tenda, andaime e pedras)
+    r.pesquisa = chao([["building_destroyed", -0.12, -0.1, 0.95, 2], ["tent", 0.55, 0.4, 0.95, 3.4], ["building_scaffolding", -0.5, 0.42, 0.55, 1], ["resource_stone", 0.1, 0.6, 0.7, 1], ...pedras(701, 2, { longe: 0.55 })]);
     r.casa_grain = chao([["building_grain", 0, 0, 1, 1]]);
     // por cima de outra foto
     r.andaime = { base: null, grama: false, pecas: [["building_scaffolding", 0, 0.02, 0.6, 0]] };

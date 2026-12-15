@@ -364,9 +364,13 @@ function pintar() {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(t.img, t.minX, t.minY, t.img.width / t.escala, t.img.height / t.escala);
 
-    // lugares de aventura ainda não explorados ganham um selo dourado
-    if (modo === "jogo") for (const c of mapa.celulas)
-        if ((c.local === "caverna" || c.local === "ruina") && (c.vis ?? 2) > 0) { const p = mundo(c.q, c.r); selo(p.x, p.y - 0.95, "#d9b46a", "?"); }
+    // lugares de aventura ainda não explorados ganham um selo dourado; a zona de pesquisa, um selo azul
+    if (modo === "jogo") for (const c of mapa.celulas) {
+        if ((c.vis ?? 2) <= 0) continue;
+        const p = c.local ? mundo(c.q, c.r) : null;
+        if (c.local === "caverna" || c.local === "ruina") selo(p.x, p.y - 0.95, "#d9b46a", "?");
+        else if (c.local === "pesquisa") selo(p.x, p.y - 0.95, "#7fb2e5", "P");
+    }
 
     // alcance da tropa escolhida
     for (const [q, r] of alcance) {

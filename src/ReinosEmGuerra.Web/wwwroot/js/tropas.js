@@ -48,6 +48,13 @@ export const TIPOS = {
         maos: { R: { arq: "martelo.glb", tam: 0.5, pega: -0.6, frente: 0.9, cima: -0.35 } },
         poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Fixing_Kneeling" },
     },
+    // o cientista usa o corpo do camponês, de jaleco claro (a cor do reino fica só no lenço), e estuda em vez de martelar
+    Cientista: {
+        roupa: "campones.glb", cabecas: [], quantos: 1,
+        tinta: { "roupa:LightBlue": "#cfc8b4", "roupa:Brown": "#2e2118", "roupa:Beige": "#9a8f78", "roupa:Red": "reino" },
+        maos: {},
+        poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Interact" },
+    },
 };
 
 // ossos da biblioteca de animações -> ossos dos nossos corpos

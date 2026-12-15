@@ -23,17 +23,19 @@ public static class Custos
     /// <summary>O construtor custa sempre o mesmo; o guerreiro custa o da tropa da era (veja <see cref="LinhaDoGuerreiro"/>).</summary>
     public static Recursos Construtor => new(Ouro: 20, Comida: 0);
 
+    public static Recursos Cientista => new(Ouro: 25, Comida: 0);
+
     /// <summary>Quantas casas um construtor levanta antes de sair do jogo.</summary>
     public const int CasasPorConstrutor = 2;
 
     /// <summary>Quantos turnos dura cada era da partida.</summary>
     public const int TurnosPorEra = 20;
 
-    /// <summary>
-    /// Preço de pesquisar a era seguinte (provisório: depois a pesquisa será feita por cientistas
-    /// numa zona de pesquisa no mapa).
-    /// </summary>
+    /// <summary>Preço de pesquisar a era seguinte, pago quando o cientista começa na zona de pesquisa.</summary>
     public static Recursos Pesquisa(Era para) => new(Ouro: 40 * (int)para, Comida: 0);
+
+    /// <summary>Quantos turnos o cientista fica na zona para descobrir a tecnologia desta era (as últimas demoram mais).</summary>
+    public static int TurnosDePesquisa(Era para) => 2 + (int)para;
 
     public static int TurnosParaRecrutar(TipoDeUnidade t) => 2;
 
@@ -47,5 +49,5 @@ public static class Custos
 /// <summary>Um recrutamento em andamento no castelo.</summary>
 public sealed record Recrutamento(TipoDeUnidade Tipo, int TurnosRestantes, Tropa? Tropa = null)
 {
-    public string Nome => Tropa?.Nome ?? "Construtor";
+    public string Nome => Tropa?.Nome ?? Tipo.ToString();
 }

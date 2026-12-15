@@ -85,14 +85,14 @@
         {
             <aside class="mapa-info" aria-live="polite">
                 <h3>@tropa.Nome</h3>
-                <p>@(tropa.Tropa is { } tp ? $"{tp.Equipamento} · {tp.Era.Nome()}{(tp.EhExclusiva ? " · tropa exclusiva do reino" : "")}" : $"Casas construídas: {tropa.CasasFeitas} de {Custos.CasasPorConstrutor}") · Do reino de @Imperador</p>
+                <p>@(tropa.Tropa is { } tp ? $"{tp.Equipamento} · {tp.Era.Nome()}{(tp.EhExclusiva ? " · tropa exclusiva do reino" : "")}" : tropa.Tipo == TipoDeUnidade.Cientista ? "Descobre a tecnologia das próximas eras" : $"Casas construídas: {tropa.CasasFeitas} de {Custos.CasasPorConstrutor}") · Do reino de @Imperador</p>
                 <dl>
                     <dt>Movimento</dt><dd>@tropa.MovimentoRestante de @tropa.MovimentoMaximo</dd>
                     <dt>Vida</dt><dd>@tropa.Vida de @tropa.VidaMaxima</dd>
                 </dl>
                 @if (tropa.Tarefa is { } tarefa)
                 {
-                    <p class="destaque">@(tarefa.Tipo == TipoDeTarefa.ConstruirCasa ? "Construindo uma casa" : $"Explorando: {partida.Locais[tarefa.Onde].Nome.ToLowerInvariant()}") · falta@(tarefa.TurnosRestantes > 1 ? "m" : "") @tarefa.TurnosRestantes turno@(tarefa.TurnosRestantes > 1 ? "s" : "").</p>
+                    <p class="destaque">@(tarefa.Tipo == TipoDeTarefa.ConstruirCasa ? "Construindo uma casa" : tarefa.Tipo == TipoDeTarefa.Pesquisar ? $"Pesquisando: {partida.PesquisaEmAndamento?.Nome()}" : $"Explorando: {partida.Locais[tarefa.Onde].Nome.ToLowerInvariant()}") · falta@(tarefa.TurnosRestantes > 1 ? "m" : "") @tarefa.TurnosRestantes turno@(tarefa.TurnosRestantes > 1 ? "s" : "").</p>
                 }
                 else
                 {
@@ -103,6 +103,22 @@
                             <p><strong>@local.Nome</strong><br />@local.Descricao</p>
                             <button type="button" class="botao-principal" disabled="@_animando" @onclick="() => Agir(() => partida.Explorar(tropa))">
                                 Explorar (@local.Turnos turnos)
+                            </button>
+                        </div>
+                    }
+                    @if (tropa.Tipo == TipoDeUnidade.Cientista)
+                    {
+                        <div class="evoluir">
+                            @if (partida.Tecnologia.Proxima() is { } proxEra)
+                            {
+                                <p><strong>Pesquisar: @proxEra.Nome()</strong><br />@Custos.Pesquisa(proxEra).Ouro de ouro · @Custos.TurnosDePesquisa(proxEra) turnos na zona de pesquisa</p>
+                            }
+                            @if (partida.PorQueNaoPesquisa(tropa) is { } motivoPesq)
+                            {
+                                <p class="nota">@motivoPesq</p>
+                            }
+                            <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoPesquisa(tropa) is not null || _animando)" @onclick="() => Agir(() => partida.Pesquisar(tropa))">
+                                Pesquisar aqui
                             </button>
                         </div>
                     }
@@ -147,11 +163,11 @@
                         else
                         {
                             <div class="recrutar">
-                                @foreach (var tipo in new[] { TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor })
+                                @foreach (var tipo in new[] { TipoDeUnidade.Guerreiro, TipoDeUnidade.Construtor, TipoDeUnidade.Cientista })
                                 {
                                     <button type="button" class="voltar" disabled="@(partida.PorQueNaoRecruta(tipo) is not null || _animando)"
                                             title="@(partida.PorQueNaoRecruta(tipo) ?? "")" @onclick="() => Agir(() => partida.Recrutar(tipo))">
-                                        @(tipo == TipoDeUnidade.Guerreiro ? partida.TropaAtual.Nome : "Construtor")
+                                        @(tipo == TipoDeUnidade.Guerreiro ? partida.TropaAtual.Nome : tipo.ToString())
                                         <small>@partida.CustoDeRecrutar(tipo).Ouro ouro · @Custos.TurnosParaRecrutar(tipo) turnos</small>
                                     </button>
                                 }
@@ -159,16 +175,11 @@
                         }
                     </div>
                     <div class="evoluir">
-                        <p><strong>Pesquisar (provisório)</strong><br />
-                            Tecnologia: @partida.Tecnologia.Nome()@(partida.Tecnologia.Proxima() is { } pr ? $" · próxima: {pr.Nome()} por {Custos.Pesquisa(pr).Ouro} de ouro" : "")<br />
-                            Seu guerreiro agora: @partida.TropaAtual.Nome (@partida.TropaAtual.Equipamento)</p>
-                        @if (partida.PorQueNaoPesquisa() is { } motivoPesquisa)
-                        {
-                            <p class="nota">@motivoPesquisa</p>
-                        }
-                        <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoPesquisa() is not null || _animando)" @onclick="() => Agir(() => partida.Pesquisar())">
-                            Pesquisar próxima era
-                        </button>
+                        <p><strong>Tecnologia: @partida.Tecnologia.Nome()</strong><br />
+                            Seu guerreiro agora: @partida.TropaAtual.Nome (@partida.TropaAtual.Equipamento)<br />
+                            @if (partida.PesquisaEmAndamento is { } emPesquisa) { <text>Pesquisando: @emPesquisa.Nome()</text> }
+                            else if (partida.Tecnologia.Proxima() is not null) { <text>Para a próxima era, leve um cientista até a zona de pesquisa.</text> }
+                            else { <text>Todas as eras já foram descobertas.</text> }</p>
                     </div>
                     @if (partida.ObraAtual is { } obra)
                     {
@@ -188,6 +199,12 @@
                             </button>
                         </div>
                     }
+                }
+                else if (partida.ZonasDePesquisa.Contains(c.Posicao))
+                {
+                    <h3>Zona de pesquisa</h3>
+                    <p>Um acampamento de escavação onde estudiosos descobrem a tecnologia das próximas eras.</p>
+                    <p class="nota">Treine um cientista no castelo, leve-o até aqui e escolha "Pesquisar".</p>
                 }
                 else if (partida.Locais.TryGetValue(c.Posicao, out var lugar))
                 {
@@ -222,7 +239,7 @@
         }
         else
         {
-            <p class="hud-dica teclado">Clique numa tropa para andar · na capital para treinar e evoluir · "?" são cavernas e ruínas · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
+            <p class="hud-dica teclado">Clique numa tropa para andar · na capital para treinar e evoluir · "?" são cavernas e ruínas, "P" é a zona de pesquisa · arraste para mover o mapa · roda do mouse para zoom · Ctrl troca 2D/3D</p>
             <p class="hud-dica toque">Toque no guerreiro para andar · arraste para mover · pinça para zoom</p>
         }
     </div>
@@ -417,7 +434,8 @@
                     : c.Dono == 1 ? 1 : -1,
                 vis = partida is null ? 2 : (int)partida.VisibilidadeDe(c.Posicao),
                 local = partida is not null && partida.Locais.TryGetValue(c.Posicao, out var l)
-                    ? (l.Tipo == TipoDeLocal.Caverna ? "caverna" : "ruina") + (l.Explorado ? "_vazia" : "") : null,
+                    ? (l.Tipo == TipoDeLocal.Caverna ? "caverna" : "ruina") + (l.Explorado ? "_vazia" : "")
+                    : partida is not null && partida.ZonasDePesquisa.Contains(c.Posicao) ? "pesquisa" : null,
                 casa = partida?.CasaEm(c.Posicao) switch { null => 0, 0 => 2, _ => 1 },
             }),
             reinos = mapa.Reinos.Select(r => new

@@ -4,11 +4,12 @@ namespace ReinosEmGuerra.Core.Jogo;
 
 /// <summary>
 /// Tipos de tropa. O guerreiro é um só e evolui com as eras (veja <see cref="LinhaDoGuerreiro"/>):
-/// bastão na Idade da Pedra, lança, espada, mosquete... O construtor levanta casas.
+/// bastão na Idade da Pedra, lança, espada, mosquete... O construtor levanta casas (só duas) e
+/// o cientista vai até a zona de pesquisa para descobrir a tecnologia da próxima era.
 /// </summary>
-public enum TipoDeUnidade { Guerreiro, Construtor }
+public enum TipoDeUnidade { Guerreiro, Construtor, Cientista }
 
-public enum TipoDeTarefa { ConstruirCasa, Explorar }
+public enum TipoDeTarefa { ConstruirCasa, Explorar, Pesquisar }
 
 /// <summary>Um trabalho que prende a tropa por alguns turnos (obra, exploração de caverna...).</summary>
 public sealed record Tarefa(TipoDeTarefa Tipo, Hexagono Onde, int TurnosRestantes);
@@ -41,23 +42,23 @@ public sealed class Unidade
     public int CasasFeitas { get; internal set; }
 
     /// <summary>
-    /// Qual desenho usar na tela. Só existe arte para o batedor (Idade da Pedra), o espadachim e o construtor;
+    /// Qual desenho usar na tela. Só existe arte para o batedor (Idade da Pedra), o espadachim, o construtor e o cientista;
     /// as outras eras usam o espadachim até a arte própria ficar pronta.
     /// </summary>
-    public string Visual => Tipo == TipoDeUnidade.Construtor ? "Construtor" : Tropa!.Era == Era.Pedra ? "Batedor" : "Guerreiro";
+    public string Visual => Tipo != TipoDeUnidade.Guerreiro ? Tipo.ToString() : Tropa!.Era == Era.Pedra ? "Batedor" : "Guerreiro";
     public int Dono { get; }
     public Hexagono Posicao { get; internal set; }
 
     public int MovimentoMaximo => 2;
     public int MovimentoRestante { get; internal set; }
 
-    public int VidaMaxima => Tropa?.Vida ?? 6;
+    public int VidaMaxima => Tropa?.Vida ?? (Tipo == TipoDeUnidade.Cientista ? 5 : 6);
     public int Vida { get; internal set; }
 
     /// <summary>Quantos hexágonos em volta a tropa enxerga (é ela quem explora o escuro).</summary>
     public int Visao => 1;
 
-    public string Nome => Tropa?.Nome ?? "Construtor";
+    public string Nome => Tropa?.Nome ?? Tipo.ToString();
 
     /// <summary>O que a tropa está fazendo (nula = livre para andar).</summary>
     public Tarefa? Tarefa { get; internal set; }

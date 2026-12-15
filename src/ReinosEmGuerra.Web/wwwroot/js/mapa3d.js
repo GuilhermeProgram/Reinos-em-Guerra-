@@ -462,7 +462,7 @@ function configurarToque() {
 
 async function carregarPersonagens() {
     // gente adulta (Quaternius, CC0) vestida, armada e animada; montada uma vez e copiada para cada tropa
-    for (const tipo of ["Batedor", "Guerreiro", "Construtor"])
+    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista"])
         personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
 }
 

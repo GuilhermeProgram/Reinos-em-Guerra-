@@ -17,6 +17,16 @@ public class ErasTests
         for (var i = 0; i < turnos; i++) p.PassarTurno();
     }
 
+    /// <summary>Treina um cientista (2 turnos) e o leva, de teletransporte, até a zona de pesquisa.</summary>
+    private static Unidade CientistaNaZona(Partida p)
+    {
+        Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
+        Passar(p, 2);
+        var c = p.Unidades.Single(u => u.Tipo == TipoDeUnidade.Cientista);
+        c.Posicao = p.ZonasDePesquisa.Single();
+        return c;
+    }
+
     [Fact]
     public void Mundo_muda_de_era_a_cada_20_turnos_e_para_na_ultima()
     {
@@ -39,7 +49,7 @@ public class ErasTests
     }
 
     [Fact]
-    public void Tecnologia_comeca_na_pedra_e_so_sobe_pesquisando()
+    public void Tecnologia_comeca_na_pedra_e_so_sobe_pesquisando_na_zona()
     {
         var p = Rica();
         Passar(p, 25); // o mundo já está na Era Antiga...
@@ -47,32 +57,114 @@ public class ErasTests
         Assert.Equal(Era.Pedra, p.Tecnologia); // ...mas o jogador ainda não pesquisou nada
         Assert.Equal("Batedor", p.TropaAtual.Nome);
 
-        Assert.True(p.Pesquisar());
+        var c = CientistaNaZona(p);
+        Assert.True(p.Pesquisar(c));
+        Assert.True(c.Ocupada);
+        Assert.Equal(Era.Antiga, p.PesquisaEmAndamento);
+        Assert.Equal(Era.Pedra, p.Tecnologia); // ainda não terminou
+
+        Passar(p, Custos.TurnosDePesquisa(Era.Antiga));
         Assert.Equal(Era.Antiga, p.Tecnologia);
+        Assert.Null(p.PesquisaEmAndamento);
         Assert.Equal("Lanceiro", p.TropaAtual.Nome);
+        Assert.Contains(p.EventosDoTurno, e => e.Contains("Pesquisa concluída"));
+        Assert.Contains(p.Unidades, u => u.Id == c.Id); // o cientista continua no jogo
+        Assert.False(c.Ocupada);
     }
 
     [Fact]
     public void Tecnologia_nao_passa_da_era_do_mundo()
     {
         var p = Rica();
-        Assert.Contains("mundo ainda não chegou", p.PorQueNaoPesquisa());
-        Assert.False(p.Pesquisar());
+        var c = CientistaNaZona(p);
+        Assert.Contains("mundo ainda não chegou", p.PorQueNaoPesquisa(c));
+        Assert.False(p.Pesquisar(c));
         Assert.Equal(Era.Pedra, p.Tecnologia);
     }
 
     [Fact]
-    public void Pesquisar_custa_ouro()
+    public void Pesquisar_custa_ouro_pago_ao_comecar()
     {
-        var p = Partida.Nova(2026);
+        var p = Rica();
         Passar(p, 20);
+        var c = CientistaNaZona(p);
         p.Tesouro.TentarGastar(p.Tesouro.Saldo); // zera o ouro acumulado
-        Assert.Contains("Faltam", p.PorQueNaoPesquisa());
+        Assert.Contains("Faltam", p.PorQueNaoPesquisa(c));
 
         p.Tesouro.Receber(new Recursos(Ouro: 500, Comida: 0));
         var antes = p.Tesouro.Saldo.Ouro;
-        Assert.True(p.Pesquisar());
+        Assert.True(p.Pesquisar(c));
         Assert.Equal(antes - Custos.Pesquisa(Era.Antiga).Ouro, p.Tesouro.Saldo.Ouro);
+    }
+
+    [Fact]
+    public void Cientista_so_pesquisa_na_zona_e_so_ele_pesquisa()
+    {
+        var p = Rica();
+        Passar(p, 20);
+        Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
+        Passar(p, 2);
+        var c = p.Unidades.Single(u => u.Tipo == TipoDeUnidade.Cientista);
+
+        Assert.Contains("zona de pesquisa", p.PorQueNaoPesquisa(c)); // fora da zona
+        Assert.Contains("Só o cientista", p.PorQueNaoPesquisa(p.Unidades.First(u => u.Tipo == TipoDeUnidade.Guerreiro)));
+    }
+
+    [Fact]
+    public void Uma_pesquisa_por_vez()
+    {
+        var p = Rica();
+        Passar(p, 20);
+        var a = CientistaNaZona(p);
+        Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
+        Passar(p, 2);
+        var b = p.Unidades.Last(u => u.Tipo == TipoDeUnidade.Cientista);
+        Assert.NotEqual(a.Id, b.Id);
+        b.Posicao = p.ZonasDePesquisa.Single();
+        Assert.True(p.Pesquisar(a));
+        Assert.Contains("já há uma pesquisa", p.PorQueNaoPesquisa(b), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Zona_de_pesquisa_fica_perto_da_capital_em_campo_ou_colina()
+    {
+        var achou = 0;
+        for (var semente = 1; semente <= 20; semente++)
+        {
+            var p = Partida.Nova(semente);
+            foreach (var z in p.ZonasDePesquisa)
+            {
+                achou++;
+                Assert.InRange(p.Capital.DistanciaAte(z), 3, 5);
+                Assert.True(p.Mapa.Em(z)!.Terreno is Terreno.Campo or Terreno.Colina);
+                Assert.False(p.Locais.ContainsKey(z));
+            }
+        }
+        Assert.True(achou >= 18); // quase todo mapa tem uma zona
+    }
+
+    [Fact]
+    public void Nao_da_para_construir_casa_na_zona_de_pesquisa()
+    {
+        var p = Rica();
+        Assert.True(p.Recrutar(TipoDeUnidade.Construtor));
+        Passar(p, 2);
+        var c = p.Unidades.Single(u => u.Tipo == TipoDeUnidade.Construtor);
+        c.Posicao = p.ZonasDePesquisa.Single();
+        Assert.Contains("zona de pesquisa", p.PorQueNaoConstroi(c));
+    }
+
+    [Fact]
+    public void Castelo_treina_cientista_por_25_de_ouro_em_dois_turnos()
+    {
+        var p = Rica();
+        var ouro = p.Tesouro.Saldo.Ouro;
+        Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
+        Assert.Equal(ouro - 25, p.Tesouro.Saldo.Ouro);
+        Passar(p, 2);
+        var c = Assert.Single(p.Unidades, u => u.Tipo == TipoDeUnidade.Cientista);
+        Assert.Equal("Cientista", c.Nome);
+        Assert.Equal("Cientista", c.Visual);
     }
 
     [Fact]
@@ -127,7 +219,9 @@ public class ErasTests
     {
         var p = Rica(ImperadorId.JulioCesar);
         Passar(p, 20);
-        Assert.True(p.Pesquisar());
+        var c = CientistaNaZona(p);
+        Assert.True(p.Pesquisar(c));
+        Passar(p, Custos.TurnosDePesquisa(Era.Antiga));
         Assert.Equal("Legionário", p.TropaAtual.Nome);
         Assert.True(p.TropaAtual.EhExclusiva);
     }
