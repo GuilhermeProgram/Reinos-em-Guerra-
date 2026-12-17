@@ -223,6 +223,14 @@ export function todasAsReceitas() {
     arr(3, "B", [["casa_pedra", -0.5, -0.12, 0.8, A(-0.5, -0.12)], ["casa_pedra", 0.5, -0.06, 0.78, A(0.5, -0.06)], ["moinho", 0.0, 0.5, 0.8, 0], ["palheiro", 0.0, -0.58, 0.7, 1], ["caixotes", -0.6, 0.5, 0.65, 2]]);
     arr(4, "A", [["poco", 0, 0.0, 0.65, 0], ["casa_pedra", -0.52, 0.18, 0.82, A(-0.52, 0.18)], ["casa_pedra", 0.52, 0.2, 0.82, A(0.52, 0.2)], ["casa_madeira", 0.0, -0.56, 0.8, A(0, -0.56)], ["caixotes", 0.0, 0.62, 0.65, 1], ["palicada", -0.74, -0.4, 0.65, 1.5]]);
     arr(4, "B", [["moinho", 0.0, 0.1, 0.9, 0], ["casa_pedra", -0.6, -0.42, 0.78, A(-0.6, -0.42)], ["torre_vigia", 0.58, -0.42, 0.7, A(0.58, -0.42)], ["casa_madeira", -0.5, 0.52, 0.75, A(-0.5, 0.52)], ["caixotes", 0.56, 0.5, 0.65, 2]]);
+    // obras do construtor: fazenda (campo), serraria (floresta) e mina de ferro (colina)
+    r.obra_fazenda = chao([["plantio", -0.42, -0.34, 1.0, 0], ["plantio", 0.16, -0.5, 0.95, 0.1], ["plantio", -0.5, 0.3, 0.95, -0.05],
+        ["celeiro", 0.38, 0.28, 0.95, cara(0.38, 0.28)], ["palheiro", 0.72, -0.22, 0.75, 1], ["palicada", 0.0, 0.8, 0.7, 0], ["caixotes", 0.1, 0.4, 0.65, 2]]);
+    r.obra_serraria = chao([["serraria", 0.0, 0.05, 1.3, cara(0, 0.05)], ["resource_lumber", -0.62, 0.48, 0.7, 1.2], ["caixotes", 0.62, -0.5, 0.7, 1],
+        ...arvores(1601, 6, { raio: 0.88, minimo: 0.95, k0: 0.8, k1: 1.2 }).filter(a => Math.hypot(a[1], a[2]) > 0.62)], "hex_grass", 0, "floresta");
+    r.obra_mina = chao([["mina_boca", 0, 0.12, 1.0, 0], ...pedras(1701, 4, { longe: 0.6, maxDist: 0.9, grande: true })], "hex_grass", 0, "colina");
+    r.obra_floresta = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...arvores(1801, 5, { raio: 0.85, minimo: 0.9 }).filter(a => Math.hypot(a[1], a[2]) > 0.55)], "hex_grass", 0, "floresta");
+    r.obra_colina = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...pedras(1811, 3, { longe: 0.55 })], "hex_grass", 0, "colina");
     // casa em obra (o construtor está trabalhando)
     r.casa_obra = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...pedras(401, 2, { longe: 0.55 })]);
     // aventuras: caverna (monte de pedras com uma boca escura) e ruínas
@@ -303,7 +311,8 @@ export function receitaDaCelula(cel, mapa, porPos, casas, costa) {
     if (cel.local) return cel.local;                       // caverna, ruína...
     if (cel.cidade === 1) return "casa_obra";
     if (cel.cidade === 2) return "cidade_nova";
-    if (cel.casa === 1) return "casa_obra";
+    if (cel.casa === 1) return cel.terreno === "Floresta" ? "obra_floresta" : cel.terreno === "Colina" ? "obra_colina" : "casa_obra";
+    if (cel.casa === 2 && cel.obra && cel.obra !== "casa") return "obra_" + cel.obra;
     if (cel.casa === 2) { const cor = corDe(cel.dono >= 0 ? cel.dono : 0); return sorteio(q, r, 2) ? `casa_home_A_${cor}` : `casa_home_B_${cor}`; }
     if (casas.has(chave)) return casas.get(chave);
     switch (cel.terreno) {

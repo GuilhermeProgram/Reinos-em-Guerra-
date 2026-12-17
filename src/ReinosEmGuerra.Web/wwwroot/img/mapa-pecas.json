@@ -733,77 +733,97 @@
    1200,
    5488
   ],
-  "casa_obra": [
+  "obra_fazenda": [
    1440,
    5488
   ],
-  "caverna": [
+  "obra_serraria": [
    1680,
    5488
   ],
-  "caverna_vazia": [
+  "obra_mina": [
    0,
+   5880
+  ],
+  "obra_floresta": [
+   240,
+   5880
+  ],
+  "obra_colina": [
+   480,
+   5880
+  ],
+  "casa_obra": [
+   720,
+   5880
+  ],
+  "caverna": [
+   960,
+   5880
+  ],
+  "caverna_vazia": [
+   1200,
    5880
   ],
   "ruina": [
-   240,
+   1440,
    5880
   ],
   "ruina_vazia": [
-   480,
+   1680,
    5880
   ],
   "pesquisa": [
-   720,
-   5880
-  ],
-  "casa_grain": [
-   960,
-   5880
-  ],
-  "andaime": [
-   1200,
-   5880
-  ],
-  "batedor_0": [
-   1440,
-   5880
-  ],
-  "guerreiro_0": [
-   1680,
-   5880
-  ],
-  "construtor_0": [
    0,
    6272
   ],
-  "cientista_0": [
+  "casa_grain": [
    240,
    6272
   ],
-  "colono_0": [
+  "andaime": [
    480,
    6272
   ],
-  "batedor_1": [
+  "batedor_0": [
    720,
    6272
   ],
-  "guerreiro_1": [
+  "guerreiro_0": [
    960,
    6272
   ],
-  "construtor_1": [
+  "construtor_0": [
    1200,
    6272
   ],
-  "cientista_1": [
+  "cientista_0": [
    1440,
    6272
   ],
-  "colono_1": [
+  "colono_0": [
    1680,
    6272
+  ],
+  "batedor_1": [
+   0,
+   6664
+  ],
+  "guerreiro_1": [
+   240,
+   6664
+  ],
+  "construtor_1": [
+   480,
+   6664
+  ],
+  "cientista_1": [
+   720,
+   6664
+  ],
+  "colono_1": [
+   960,
+   6664
   ]
  }
 }

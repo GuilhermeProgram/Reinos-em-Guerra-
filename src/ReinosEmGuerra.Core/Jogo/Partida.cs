@@ -20,7 +20,8 @@ public sealed class Partida
     private readonly List<string> _eventos = [];
     private readonly List<Unidade> _unidades = [];
     private readonly Dictionary<Hexagono, LocalDeAventura> _locais = [];
-    private readonly Dictionary<Hexagono, int> _casas = [];   // turnos que faltam (0 = pronta)
+    private readonly Dictionary<Hexagono, int> _casas = [];   // obras do construtor: turnos que faltam (0 = pronta)
+    private readonly Dictionary<Hexagono, TipoDeObra> _tipoDaObra = [];
     private readonly Random _sorte;
     private int _proximoId = 1;
 
@@ -240,7 +241,7 @@ public sealed class Partida
         if (c.Terreno is not (Terreno.Campo or Terreno.Floresta or Terreno.Colina)) return "Cidades só em campo, floresta ou colina.";
         if (c.Dono is { } dono && dono != 0) return "Esta terra pertence a outro reino.";
         if (_locais.ContainsKey(u.Posicao) || _zonas.Contains(u.Posicao)) return "Este lugar já tem um uso: caverna, ruína ou zona de pesquisa.";
-        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma casa aqui.";
+        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma obra aqui.";
         if (Mapa.Reinos.Select(r => r.Capital).Concat(_cidades.Keys).Any(h => h.DistanciaAte(u.Posicao) < Custos.DistanciaEntreCidades))
             return $"Muito perto de outra cidade (mínimo de {Custos.DistanciaEntreCidades} hexágonos entre elas).";
         return null;
@@ -266,35 +267,42 @@ public sealed class Partida
         _eventos.Add("O colono fundou uma cidade! O território do reino cresceu em volta dela (+1 ouro e +1 comida por turno).");
     }
 
-    // ---------------- Construtor: casas ----------------
+    // ---------------- Construtor: obras ----------------
 
-    /// <summary>Casa no hexágono: nula = sem casa; 0 = pronta; mais que 0 = turnos de obra que faltam.</summary>
+    /// <summary>Obra no hexágono: nula = sem obra; 0 = pronta; mais que 0 = turnos de obra que faltam.</summary>
     public int? CasaEm(Hexagono h) => _casas.TryGetValue(h, out var t) ? t : null;
+
+    /// <summary>Que tipo de obra existe no hexágono (nula = nenhuma).</summary>
+    public TipoDeObra? ObraEm(Hexagono h) => _tipoDaObra.TryGetValue(h, out var o) ? o : null;
 
     public IReadOnlyDictionary<Hexagono, int> Casas => _casas;
 
-    public string? PorQueNaoConstroi(Unidade u)
+    public string? PorQueNaoConstroi(Unidade u, TipoDeObra obra = TipoDeObra.Casa)
     {
-        if (u.Tipo != TipoDeUnidade.Construtor) return "Só o construtor levanta casas.";
+        if (u.Tipo != TipoDeUnidade.Construtor) return "Só o construtor faz obras.";
         if (u.Ocupada) return "O construtor já está trabalhando.";
         if (_zonas.Contains(u.Posicao)) return "Não dá para construir na zona de pesquisa.";
-        if (!_territorio.Contains(u.Posicao)) return "Casas só dentro do reino.";
-        if (u.Posicao == Capital) return "Aqui já é a capital.";
-        if (Mapa.Em(u.Posicao)!.Terreno != Terreno.Campo) return "Casas só em campo aberto.";
-        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma casa aqui.";
+        if (!_territorio.Contains(u.Posicao)) return "Obras só dentro do reino.";
+        if (u.Posicao == Capital || _cidades.ContainsKey(u.Posicao)) return "Aqui já é uma cidade.";
+        if (!obra.Aceita(Mapa.Em(u.Posicao)!.Terreno)) return $"{obra.Nome()} só em {obra.OndeFica()}.";
+        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma obra aqui.";
         if (_locais.ContainsKey(u.Posicao)) return "Não dá para construir em cima de uma ruína.";
-        if (!Tesouro.Saldo.PodePagar(Custos.Casa)) return $"Faltam {Custos.Casa.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        var custo = obra.Custo();
+        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
         return null;
     }
 
-    public bool ConstruirCasa(Unidade u)
+    public bool Construir(Unidade u, TipoDeObra obra)
     {
-        if (PorQueNaoConstroi(u) is not null || !Tesouro.TentarGastar(Custos.Casa)) return false;
-        _casas[u.Posicao] = Custos.TurnosDaCasa;
-        u.Tarefa = new Tarefa(TipoDeTarefa.ConstruirCasa, u.Posicao, Custos.TurnosDaCasa);
+        if (PorQueNaoConstroi(u, obra) is not null || !Tesouro.TentarGastar(obra.Custo())) return false;
+        _casas[u.Posicao] = obra.Turnos();
+        _tipoDaObra[u.Posicao] = obra;
+        u.Tarefa = new Tarefa(TipoDeTarefa.ConstruirCasa, u.Posicao, obra.Turnos());
         u.MovimentoRestante = 0;
         return true;
     }
+
+    public bool ConstruirCasa(Unidade u) => Construir(u, TipoDeObra.Casa);
 
     /// <summary>Avança os trabalhos das tropas e o treino do castelo (chamado ao passar o turno).</summary>
     private void AvancarTrabalhos()
@@ -314,12 +322,16 @@ public sealed class Partida
             {
                 _casas[t.Onde] = 0;
                 u.CasasFeitas++;
+                var obra = _tipoDaObra.GetValueOrDefault(t.Onde, TipoDeObra.Casa);
+                var renda = obra.Renda();
+                var rende = string.Join(" e ", new[] { renda.Ouro > 0 ? $"+{renda.Ouro} ouro" : null, renda.Comida > 0 ? $"+{renda.Comida} comida" : null }.Where(x => x is not null));
                 if (u.CasasFeitas >= Custos.CasasPorConstrutor)
                 {
                     _unidades.Remove(u);
-                    _eventos.Add("O construtor terminou a segunda casa e foi morar nela: ele sai do jogo. Para mais casas, treine outro construtor.");
+                    var rotulo = obra == TipoDeObra.Casa ? "casa" : "obra";
+                    _eventos.Add($"O construtor terminou a segunda {rotulo} ({obra.Nome().ToLowerInvariant()}: {rende} por turno) e foi morar no reino: ele sai do jogo. Para mais obras, treine outro construtor.");
                 }
-                else _eventos.Add($"O construtor terminou uma casa ({u.CasasFeitas} de {Custos.CasasPorConstrutor}): +1 ouro e +1 comida por turno.");
+                else _eventos.Add($"O construtor terminou {(obra == TipoDeObra.Casa ? "uma casa" : "uma obra")} ({obra.Nome().ToLowerInvariant()}, {u.CasasFeitas} de {Custos.CasasPorConstrutor}): {rende} por turno.");
             }
             else if (t.Tipo == TipoDeTarefa.FundarCidade) TerminarCidade(u, t.Onde);
             else if (t.Tipo == TipoDeTarefa.Pesquisar)
@@ -425,7 +437,7 @@ public sealed class Partida
     public Recursos RendaPorTurno() =>
         _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t))
         + _casas.Where(c => c.Value == 0 && _territorio.Contains(c.Key))
-                .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCasa)
+                .Aggregate(Recursos.Nenhum, (soma, c) => soma + _tipoDaObra.GetValueOrDefault(c.Key, TipoDeObra.Casa).Renda())
         + _cidades.Where(c => c.Value == 0)
                 .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCidade);
 

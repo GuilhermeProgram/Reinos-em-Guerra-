@@ -423,6 +423,61 @@ export function criarConstrucoes(BABYLON, scene) {
         p.poli(t, [p.pt(-0.1, 0.5, -0.158, 0), p.pt(0.1, 0.5, -0.158, 0), p.pt(0.1, 0.9, -0.158, 0), p.pt(0, 0.82, -0.158, 0), p.pt(-0.1, 0.9, -0.158, 0)].slice(0, 5).reverse(), p.pt(0, 0.7, 0.5, 0), { ao: false });
     });
 
+    // ---- plantio: canteiro de terra lavrada com fileiras de plantas ----
+    fazer("plantio", 181, p => {
+        p.tremor = 0.006; p.aoAlt = 0.05;
+        p.caixa("terra", 0, 0, 0.62, 0.5, 0, 0.035, { s: 2, tinta: [1.1, 0.9, 0.75] });
+        for (let i = 0; i < 5; i++) {
+            const z = -0.19 + i * 0.095;
+            for (let j = 0; j < 6; j++) {
+                const x = -0.24 + j * 0.096 + 0.01 * hash3(i, j, 1, 9);
+                p.torno("folhagem", x, z, [[0.032, 0.03], [0.04, 0.07], [0.025, 0.115], [0.003, 0.13]], 5, { s: 1.5, tinta: [0.9 + 0.3 * (i % 2), 1.05, 0.7], ao: false });
+            }
+        }
+        for (const x of [-0.32, 0.32]) for (const z of [-0.27, 0.27]) p.viga("madeira", [x, 0, z], [x, 0.1, z], 0.02);
+    });
+
+    // ---- celeiro: casa comprida de madeira com telhado de palha e portão grande ----
+    fazer("celeiro", 191, p => {
+        p.caixa("madeira", 0, 0, 0.62, 0.42, 0, 0.26, { s: 1.6 });
+        p.telhado("palha", 0, 0, 0.62, 0.42, 0.26, 0.5, { beiral: 0.07, s: 1.3, giro: 0 });
+        p.caixa("escuro", 0, -0.215, 0.2, 0.02, 0, 0.2, { s: 2 });
+        p.viga("madeira", [-0.1, 0, -0.23], [0.1, 0.2, -0.23], 0.016); p.viga("madeira", [0.1, 0, -0.23], [-0.1, 0.2, -0.23], 0.016);
+        p.torno("palha", 0.42, 0.05, [[0.12, 0], [0.14, 0.08], [0.1, 0.18], [0.01, 0.24]], 8, { irreg: 0.05, s: 1.3, ao: false });
+    });
+
+    // ---- serraria: telheiro aberto com cavalete, serra e pilha de toras ----
+    fazer("serraria", 201, p => {
+        p.tremor = 0.01;
+        for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.viga("madeira", [x * 0.3, 0, z * 0.2], [x * 0.3, 0.34, z * 0.2], 0.04);
+        p.telhado("palha", 0, 0, 0.74, 0.54, 0.34, 0.56, { beiral: 0.06, s: 1.3, giro: 0 });
+        p.caixa("madeira", 0, 0, 0.5, 0.12, 0.12, 0.17, { s: 2 });                        // cavalete com a tora sendo serrada
+        for (const x of [-0.2, 0.2]) p.viga("madeira", [x, 0, -0.07], [x, 0.14, 0.07], 0.03);
+        p.viga("madeira", [-0.26, 0.2, 0], [0.26, 0.2, 0], 0.09);
+        p.caixa("pedra", 0.05, 0.0, 0.1, 0.02, 0.2, 0.3, { s: 3, tinta: [0.8, 0.82, 0.9] });  // lâmina da serra
+        for (let i = 0; i < 3; i++) for (let j = 0; j <= 2 - i; j++)                      // pilha de toras
+            p.viga("madeira", [0.34 + 0.0, 0.05 + i * 0.09, -0.26 - (j + i * 0.5) * 0.1 + 0.1], [0.34 + 0.0, 0.05 + i * 0.09, 0.3 - (j + i * 0.5) * 0.1], 0.085);
+        for (let i = 0; i < 4; i++) p.viga("madeira", [-0.45 + i * 0.03, 0.04, -0.3 - i * 0.02], [-0.18, 0.04, -0.28 - i * 0.07], 0.07);
+    });
+
+    // ---- mina: boca escorada com vigas, carrinho com minério e monte de pedra escura ----
+    fazer("mina_boca", 211, p => {
+        p.tremor = 0.02; p.aoAlt = 0.3;
+        p.esfera("pedra", 0, 0, 0.3, 0.7, 0.62, 0.66, 9, 4, { meia: true, s: 0.6, irreg: 0.2, tinta: [0.85, 0.85, 0.92] });
+        p.esfera("pedra", -0.5, 0, 0.06, 0.28, 0.26, 0.28, 8, 3, { meia: true, s: 1.1, irreg: 0.14 });
+        for (const x of [-1, 1]) p.viga("madeira", [x * 0.22, 0, -0.42], [x * 0.22, 0.36, -0.42], 0.07);
+        p.viga("madeira", [-0.27, 0.36, -0.42], [0.27, 0.36, -0.42], 0.075);
+        p.viga("madeira", [-0.22, 0.25, -0.42], [-0.1, 0.36, -0.42], 0.04); p.viga("madeira", [0.22, 0.25, -0.42], [0.1, 0.36, -0.42], 0.04);
+        p.caixa("escuro", 0, -0.405, 0.38, 0.03, 0, 0.33, { s: 2 });
+        // trilho de madeira saindo da boca
+        for (const x of [-0.06, 0.06]) p.viga("madeira", [x, 0.015, -0.45], [x, 0.015, -0.95], 0.02);
+        for (let i = 0; i < 5; i++) p.caixa("madeira", 0, -0.5 - i * 0.1, 0.2, 0.025, 0.0, 0.02, { s: 2 });
+        // carrinho
+        p.caixa("madeira", 0, -0.78, 0.15, 0.17, 0.05, 0.14, { s: 2 });
+        p.esfera("pedra", 0, 0.1, -0.78, 0.07, 0.05, 0.07, 6, 3, { meia: true, tinta: [0.45, 0.42, 0.45], s: 1 });
+        for (const x of [-0.085, 0.085]) for (const z of [-0.84, -0.72]) p.torno("pedra", x, z, [[0.035, 0.0], [0.035, 0.015]], 6, { s: 2, y: 0.03 });
+    });
+
     // ---- entrada de caverna: monte de pedra com um portal escuro e o caminho de terra até ele ----
     fazer("caverna_boca", 171, p => {
         p.tremor = 0.02; p.aoAlt = 0.3;
