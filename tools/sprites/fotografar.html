@@ -152,7 +152,7 @@ async function fotografar() {
 
     // tropas (gente adulta vestida, igual ao mapa 3D)
     const tropas = {};
-    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista"])
+    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista", "Colono"])
         tropas[tipo.toLowerCase()] = await montarMolde(scene, "modelos/tropas/", tipo);
     const CORES = ["#c0392b", "#2e6fd1"]; // cor de cada reino (GeradorDeMapa.cs)
 
@@ -228,6 +228,7 @@ async function fotografar() {
         fotos["guerreiro_" + dono] = () => porTropa("guerreiro", dono);
         fotos["construtor_" + dono] = () => porTropa("construtor", dono);
         fotos["cientista_" + dono] = () => porTropa("cientista", dono);
+        fotos["colono_" + dono] = () => porTropa("colono", dono);
     }
 
     const resultado = {};

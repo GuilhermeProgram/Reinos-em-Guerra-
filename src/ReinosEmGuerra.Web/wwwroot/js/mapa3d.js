@@ -391,7 +391,7 @@ function desenhar(mapa) {
         if (vis === 0 && modo === "jogo") continue;
         const chave = c.q + "," + c.r;
         const capital = capitais.get(chave);
-        if (!(capital || c.casa > 0 || c.local || casas.has(chave))) continue;
+        if (!(capital || c.casa > 0 || c.cidade > 0 || c.local || casas.has(chave))) continue;
         const receita = receitas[receitaDaCelula(c, mapa, porPos, casas, tabelaCosta)];
         if (!receita) continue;
         for (const [nome, dx, dz, k, g] of receita.pecas) {
@@ -518,7 +518,7 @@ function configurarToque() {
 
 async function carregarPersonagens() {
     // gente adulta (Quaternius, CC0) vestida, armada e animada; montada uma vez e copiada para cada tropa
-    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista"])
+    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista", "Colono"])
         personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
 }
 

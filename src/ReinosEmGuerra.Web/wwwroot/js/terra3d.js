@@ -49,7 +49,7 @@ export function construirTerreno(BABYLON, scene, mapa, texturas, opcoes) {
     const especiais = new Set();
     for (const c of mapa.celulas) {
         const capital = mapa.reinos.some(r => r.capitalQ === c.q && r.capitalR === c.r);
-        const especial = capital || c.casa > 0 || !!c.local || opcoes.especiais?.has(c.q + "," + c.r);
+        const especial = capital || c.casa > 0 || c.cidade > 0 || !!c.local || opcoes.especiais?.has(c.q + "," + c.r);
         const k = c.q + "," + c.r;
         celulas.set(k, {
             q: c.q, r: c.r, cx: centro(c.q, c.r)[0], cz: centro(c.q, c.r)[1],

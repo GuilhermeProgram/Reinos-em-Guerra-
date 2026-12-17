@@ -205,6 +205,7 @@ public sealed class Partida
     {
         TipoDeUnidade.Guerreiro => TropaAtual.Custo,
         TipoDeUnidade.Construtor => Custos.Construtor,
+        TipoDeUnidade.Colono => Custos.Colono,
         _ => Custos.Cientista,
     };
 
@@ -221,6 +222,48 @@ public sealed class Partida
         if (PorQueNaoRecruta(tipo) is not null || !Tesouro.TentarGastar(CustoDeRecrutar(tipo))) return false;
         Recrutando = new Recrutamento(tipo, Custos.TurnosParaRecrutar(tipo), tipo == TipoDeUnidade.Guerreiro ? TropaAtual : null);
         return true;
+    }
+
+    // ---------------- Colono: cidades ----------------
+
+    private readonly Dictionary<Hexagono, int> _cidades = [];   // turnos que faltam (0 = pronta)
+
+    /// <summary>Cidades fundadas por colonos: 0 = pronta; mais que 0 = turnos que faltam. A capital não entra aqui.</summary>
+    public IReadOnlyDictionary<Hexagono, int> Cidades => _cidades;
+
+    /// <summary>Por que este colono não pode fundar uma cidade onde está (nulo = pode).</summary>
+    public string? PorQueNaoFunda(Unidade u)
+    {
+        if (u.Tipo != TipoDeUnidade.Colono) return "Só o colono funda cidades.";
+        if (u.Ocupada) return "O colono já está trabalhando.";
+        var c = Mapa.Em(u.Posicao)!;
+        if (c.Terreno is not (Terreno.Campo or Terreno.Floresta or Terreno.Colina)) return "Cidades só em campo, floresta ou colina.";
+        if (c.Dono is { } dono && dono != 0) return "Esta terra pertence a outro reino.";
+        if (_locais.ContainsKey(u.Posicao) || _zonas.Contains(u.Posicao)) return "Este lugar já tem um uso: caverna, ruína ou zona de pesquisa.";
+        if (_casas.ContainsKey(u.Posicao)) return "Já existe uma casa aqui.";
+        if (Mapa.Reinos.Select(r => r.Capital).Concat(_cidades.Keys).Any(h => h.DistanciaAte(u.Posicao) < Custos.DistanciaEntreCidades))
+            return $"Muito perto de outra cidade (mínimo de {Custos.DistanciaEntreCidades} hexágonos entre elas).";
+        return null;
+    }
+
+    /// <summary>O colono começa a montar a cidade. Ao terminar, ela existe, o território cresce em volta e ele sai do jogo.</summary>
+    public bool FundarCidade(Unidade u)
+    {
+        if (PorQueNaoFunda(u) is not null) return false;
+        _cidades[u.Posicao] = Custos.TurnosParaFundar;
+        u.Tarefa = new Tarefa(TipoDeTarefa.FundarCidade, u.Posicao, Custos.TurnosParaFundar);
+        u.MovimentoRestante = 0;
+        return true;
+    }
+
+    private void TerminarCidade(Unidade u, Hexagono onde)
+    {
+        _cidades[onde] = 0;
+        _unidades.Remove(u);
+        _territorio.Add(onde);
+        foreach (var v in onde.Vizinhos())
+            if (Mapa.Em(v) is { } viz && viz.Terreno.EhTerra() && (viz.Dono is null or 0)) _territorio.Add(v);
+        _eventos.Add("O colono fundou uma cidade! O território do reino cresceu em volta dela (+1 ouro e +1 comida por turno).");
     }
 
     // ---------------- Construtor: casas ----------------
@@ -263,6 +306,7 @@ public sealed class Partida
             {
                 u.Tarefa = t with { TurnosRestantes = t.TurnosRestantes - 1 };
                 if (t.Tipo == TipoDeTarefa.ConstruirCasa) _casas[t.Onde] = t.TurnosRestantes - 1;
+                if (t.Tipo == TipoDeTarefa.FundarCidade) _cidades[t.Onde] = t.TurnosRestantes - 1;
                 continue;
             }
             u.Tarefa = null;
@@ -277,6 +321,7 @@ public sealed class Partida
                 }
                 else _eventos.Add($"O construtor terminou uma casa ({u.CasasFeitas} de {Custos.CasasPorConstrutor}): +1 ouro e +1 comida por turno.");
             }
+            else if (t.Tipo == TipoDeTarefa.FundarCidade) TerminarCidade(u, t.Onde);
             else if (t.Tipo == TipoDeTarefa.Pesquisar)
             {
                 if (Tecnologia.Proxima() is { } nova)
@@ -380,7 +425,9 @@ public sealed class Partida
     public Recursos RendaPorTurno() =>
         _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t))
         + _casas.Where(c => c.Value == 0 && _territorio.Contains(c.Key))
-                .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCasa);
+                .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCasa)
+        + _cidades.Where(c => c.Value == 0)
+                .Aggregate(Recursos.Nenhum, (soma, _) => soma + Custos.RendaDaCidade);
 
     public static Recursos Rende(Terreno t) => t switch
     {

@@ -25,6 +25,18 @@ public static class Custos
 
     public static Recursos Cientista => new(Ouro: 25, Comida: 0);
 
+    /// <summary>O colono é caro: carrega o povo e as ferramentas de uma cidade inteira. Cada colono funda uma cidade só.</summary>
+    public static Recursos Colono => new(Ouro: 45, Comida: 0);
+
+    /// <summary>Quantos turnos o colono fica no lugar montando a cidade antes de ela existir.</summary>
+    public const int TurnosParaFundar = 2;
+
+    /// <summary>Distância mínima (em hexágonos) entre duas cidades, para uma não ocupar o terreno da outra.</summary>
+    public const int DistanciaEntreCidades = 3;
+
+    /// <summary>O que cada cidade fundada rende por turno, além do terreno em volta dela.</summary>
+    public static Recursos RendaDaCidade => new(Ouro: 1, Comida: 1);
+
     /// <summary>Quantas casas um construtor levanta antes de sair do jogo.</summary>
     public const int CasasPorConstrutor = 2;
 
@@ -37,7 +49,7 @@ public static class Custos
     /// <summary>Quantos turnos o cientista fica na zona para descobrir a tecnologia desta era (as últimas demoram mais).</summary>
     public static int TurnosDePesquisa(Era para) => 2 + (int)para;
 
-    public static int TurnosParaRecrutar(TipoDeUnidade t) => 2;
+    public static int TurnosParaRecrutar(TipoDeUnidade t) => t == TipoDeUnidade.Colono ? 3 : 2;
 
     public static Recursos Casa => new(Ouro: 15, Comida: 0);
     public const int TurnosDaCasa = 2;

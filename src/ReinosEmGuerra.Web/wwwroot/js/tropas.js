@@ -55,6 +55,13 @@ export const TIPOS = {
         maos: {},
         poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Interact" },
     },
+    // o colono também usa o corpo do camponês, de roupa de viagem (túnica de lã, lenço da cor do reino) e com a trouxa nas costas
+    Colono: {
+        roupa: "campones.glb", cabecas: [], quantos: 1,
+        tinta: { "roupa:LightBlue": "#8a6a3c", "roupa:Brown": "#3a281a", "roupa:Beige": "#b59d6b", "roupa:Red": "reino" },
+        maos: {}, mochila: true,
+        poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Fixing_Kneeling" },
+    },
 };
 
 // ossos da biblioteca de animações -> ossos dos nossos corpos
@@ -343,6 +350,25 @@ export async function montarMolde(scene, pasta, tipo) {
             suporte.position = centro.subtract(dir.scale(m.pega * k));
             suporte.setParent(nos.get("Hand." + lado));
         }
+    }
+    if (t.mochila) {
+        // trouxa nas costas: saco de viagem, rolo de cama por cima e uma panela pendurada, presos ao peito
+        const alt = pos("Head").subtract(pos("Hips")).length();
+        const atras = frente.scale(-1), peito = pos("Chest");
+        const suporte = new BABYLON.TransformNode("mochila", scene);
+        const pbr = (n, cor) => { const m = new BABYLON.PBRMaterial("mochila:" + n, scene); m.albedoColor = BABYLON.Color3.FromHexString(cor).toLinearSpace(); m.metallic = 0; m.roughness = 0.95; return m; };
+        const saco = BABYLON.MeshBuilder.CreateSphere("mochila_saco", { diameterX: alt * 0.5, diameterY: alt * 0.56, diameterZ: alt * 0.4, segments: 8 }, scene);
+        saco.material = pbr("saco", "#7a5a34"); saco.parent = suporte; saco.position = V(0, 0, 0);
+        const rolo = BABYLON.MeshBuilder.CreateCylinder("mochila_rolo", { diameter: alt * 0.17, height: alt * 0.56, tessellation: 10 }, scene);
+        rolo.material = pbr("rolo", "#a9503a"); rolo.parent = suporte; rolo.rotation.z = Math.PI / 2; rolo.position = V(0, alt * 0.33, 0);
+        const panela = BABYLON.MeshBuilder.CreateCylinder("mochila_panela", { diameter: alt * 0.14, height: alt * 0.11, tessellation: 10 }, scene);
+        panela.material = pbr("panela", "#3d3a36"); panela.parent = suporte; panela.position = V(alt * 0.2, -alt * 0.22, -alt * 0.05);
+        const base = BABYLON.Quaternion.RotationQuaternionFromAxis(direita, cima, frente);
+        suporte.rotationQuaternion = base;
+        suporte.position = peito.add(atras.scale(alt * 0.27)).add(cima.scale(-alt * 0.03));
+        suporte.setParent(nos.get("Chest"));
+        for (const m of [saco, rolo, panela]) { corpo.meshes.push(m); corpo.materials.push(m.material); }
+        corpo.transformNodes.push(suporte);
     }
     if (t.elmo) {
         // um elmo sob medida para cada cabeça: medimos olhos, sobrancelhas, nariz e orelhas dela

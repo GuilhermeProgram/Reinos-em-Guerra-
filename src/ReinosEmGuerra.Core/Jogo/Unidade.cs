@@ -5,11 +5,12 @@ namespace ReinosEmGuerra.Core.Jogo;
 /// <summary>
 /// Tipos de tropa. O guerreiro é um só e evolui com as eras (veja <see cref="LinhaDoGuerreiro"/>):
 /// bastão na Idade da Pedra, lança, espada, mosquete... O construtor levanta casas (só duas) e
-/// o cientista vai até a zona de pesquisa para descobrir a tecnologia da próxima era.
+/// o cientista vai até a zona de pesquisa para descobrir a tecnologia da próxima era
+/// e o colono funda uma cidade nova (só uma: depois de fundar, ele vira morador e sai do jogo).
 /// </summary>
-public enum TipoDeUnidade { Guerreiro, Construtor, Cientista }
+public enum TipoDeUnidade { Guerreiro, Construtor, Cientista, Colono }
 
-public enum TipoDeTarefa { ConstruirCasa, Explorar, Pesquisar }
+public enum TipoDeTarefa { ConstruirCasa, Explorar, Pesquisar, FundarCidade }
 
 /// <summary>Um trabalho que prende a tropa por alguns turnos (obra, exploração de caverna...).</summary>
 public sealed record Tarefa(TipoDeTarefa Tipo, Hexagono Onde, int TurnosRestantes);
@@ -52,7 +53,7 @@ public sealed class Unidade
     public int MovimentoMaximo => 2;
     public int MovimentoRestante { get; internal set; }
 
-    public int VidaMaxima => Tropa?.Vida ?? (Tipo == TipoDeUnidade.Cientista ? 5 : 6);
+    public int VidaMaxima => Tropa?.Vida ?? (Tipo == TipoDeUnidade.Cientista ? 5 : Tipo == TipoDeUnidade.Colono ? 4 : 6);
     public int Vida { get; internal set; }
 
     /// <summary>Quantos hexágonos em volta a tropa enxerga (é ela quem explora o escuro).</summary>

@@ -697,68 +697,80 @@
    960,
    5096
   ],
-  "casa_obra": [
+  "cidade_nova": [
    1200,
+   5096
+  ],
+  "casa_obra": [
+   1440,
    5096
   ],
   "caverna": [
-   1440,
+   1680,
    5096
   ],
   "caverna_vazia": [
-   1680,
-   5096
+   0,
+   5488
   ],
   "ruina": [
-   0,
+   240,
    5488
   ],
   "ruina_vazia": [
-   240,
+   480,
    5488
   ],
   "pesquisa": [
-   480,
+   720,
    5488
   ],
   "casa_grain": [
-   720,
+   960,
    5488
   ],
   "andaime": [
-   960,
-   5488
-  ],
-  "batedor_0": [
    1200,
    5488
   ],
-  "guerreiro_0": [
+  "batedor_0": [
    1440,
    5488
   ],
-  "construtor_0": [
+  "guerreiro_0": [
    1680,
    5488
   ],
-  "cientista_0": [
+  "construtor_0": [
    0,
    5880
   ],
-  "batedor_1": [
+  "cientista_0": [
    240,
    5880
   ],
-  "guerreiro_1": [
+  "colono_0": [
    480,
    5880
   ],
-  "construtor_1": [
+  "batedor_1": [
    720,
    5880
   ],
-  "cientista_1": [
+  "guerreiro_1": [
    960,
+   5880
+  ],
+  "construtor_1": [
+   1200,
+   5880
+  ],
+  "cientista_1": [
+   1440,
+   5880
+  ],
+  "colono_1": [
+   1680,
    5880
   ]
  }

@@ -208,6 +208,10 @@ export function todasAsReceitas() {
         r[`casa_building_tower_A_${cor}`] = chao([["torre_vigia", 0, 0.0, 1.1, 0], ["palicada", 0, -0.6, 0.8, 0], ["caixotes", 0.6, 0.4, 0.7, 1]]);
     }
     r.casa_market_red = chao([["banca_red", -0.28, 0, 1.0, 0.2], ["banca_red", 0.3, 0.12, 1.0, -0.2], ["caixotes", 0, -0.5, 0.8, 1]]);
+    // cidade fundada por um colono: um povoado pequeno em volta de um poço (a cor do reino fica na bandeira)
+    r.cidade_nova = chao([["praca", 0, 0.02, 0.95, 2], ["poco", 0, 0.02, 0.9, 0],
+        ["casa_palha", -0.5, 0.2, 0.92, cara(-0.5, 0.2)], ["casa_madeira", 0.52, 0.18, 0.88, cara(0.52, 0.18)], ["cabana_palha", 0.0, 0.62, 0.85, cara(0, 0.62)],
+        ["salao", 0.0, -0.66, 0.6, 3], ["palheiro", 0.72, -0.4, 0.8, 1], ["caixotes", -0.7, -0.4, 0.7, 2], ["palicada", -0.62, 0.78, 0.7, 1.5], ["flag_red", 0.2, -0.1, 0.55, 0]]);
     // casa em obra (o construtor está trabalhando)
     r.casa_obra = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...pedras(401, 2, { longe: 0.55 })]);
     // aventuras: caverna (monte de pedras com uma boca escura) e ruínas
@@ -257,6 +261,8 @@ export function receitaDaCelula(cel, mapa, porPos, casas, costa) {
     const chave = cel.q + "," + cel.r;
     const { q, r } = cel;
     if (cel.local) return cel.local;                       // caverna, ruína...
+    if (cel.cidade === 1) return "casa_obra";
+    if (cel.cidade === 2) return "cidade_nova";
     if (cel.casa === 1) return "casa_obra";
     if (cel.casa === 2) { const cor = corDe(cel.dono >= 0 ? cel.dono : 0); return sorteio(q, r, 2) ? `casa_home_A_${cor}` : `casa_home_B_${cor}`; }
     if (casas.has(chave)) return casas.get(chave);
