@@ -337,7 +337,9 @@ const coresPorMolde = new Map();
 function colocar(nome, pos, giro = 0, escala = 1, cor = null) {
     const m = moldes.get(nome);
     if (!m || (semManchas && nome === "sombra_blob")) return;
-    if (cor) { let l = coresPorMolde.get(nome); if (!l) coresPorMolde.set(nome, l = []); l.push(cor[0], cor[1], cor[2], 1); }
+    // toda instância leva uma cor (branco = sem mudança): com cores só em parte delas, a lista de cores ficava
+    // desalinhada das instâncias e as últimas peças (pedras e árvores) saíam pretas, sem forma de pedra.
+    { let l = coresPorMolde.get(nome); if (!l) coresPorMolde.set(nome, l = []); if (cor) l.push(cor[0], cor[1], cor[2], 1); else l.push(1, 1, 1, 1); }
     if (!m.isEnabled()) {
         m.setEnabled(true);
         desenho.push(m);
@@ -354,7 +356,7 @@ function sorteio(q, r, n) { const h = Math.abs(Math.sin(q * 127.1 + r * 311.7) *
 
 function desenhar(mapa) {
     limpar();
-    mapaAtual = mapa;
+    mapaAtual = mapa; globalThis.__mapaDados = mapa; // (o segundo ajuda a depurar pelo console)
     const porPos = new Map(mapa.celulas.map(c => [c.q + "," + c.r, c]));
     const capitais = new Map(mapa.reinos.map(r => [r.capitalQ + "," + r.capitalR, r]));
 

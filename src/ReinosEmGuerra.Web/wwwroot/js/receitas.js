@@ -1,3 +1,4 @@
+import { criarConstrucoes } from "./construcoes.js";
 // Receitas do mapa: de que peças (KayKit, CC0) cada hexágono é montado.
 // Usadas pelos três lugares que desenham o mapa, para os três ficarem iguais:
 //  - mapa3d.js monta as peças 3D;
@@ -67,36 +68,43 @@ function arvores(semente, quantas, { raio = 0.86, minimo = 0.74, k0 = 0.7, k1 = 
     return lista.sort((a, b) => a[2] - b[2]);
 }
 
+/** Giro (em passos de 60°) para a porta da peça, que olha para -z, ficar virada para o ponto (tx, tz). */
+const cara = (x, z, tx = 0, tz = 0) => +(Math.atan2(-(tx - x), -(tz - z)) / (Math.PI / 3)).toFixed(3);
+
 /**
- * Peças da capital por nível. Todas ficam sobre uma praça de terra batida ("praca").
- * Aldeia: tendas em volta da fogueira; vila: casas e poço; cidade: igreja, mercado, torre; castelo: fortaleza com torres.
+ * Peças da capital por nível. Todas ficam sobre uma praça de terra batida ("praca"), com as portas viradas para o centro.
+ * Aldeia: cabanas de palha e tendas de couro em volta da fogueira. Vila: casas de palha e madeira, poço e salão do chefe.
+ * Cidade: casas de pedra, feira, torre de vigia e paliçada. Castelo: fortaleza de pedra com muralha, torres e menagem.
  */
 function capital(cor, nivel) {
-    const vermelho = cor === "red";
     return {
         1: [["praca", 0, 0.05, 1.05, 0],
-            ["tent", -0.62, 0.05, 1.0, 0], ["tent", 0.62, 0.12, 0.95, 2], ["tent", 0.05, -0.66, 1.05, 4], ["tent", -0.3, 0.74, 0.85, 1.2],
-            ["fogueira", 0.02, 0.06, 1.7, 0],
-            ["resource_lumber", 0.76, -0.38, 0.7, 1], ["resource_lumber", -0.8, -0.44, 0.65, 4],
-            ["rock_single_B", 0.46, 0.8, 0.9, 2], ["rock_single_D", -0.7, 0.62, 0.7, 3],
-            ["flag_" + cor, 0.36, -0.14, 0.75, 0]],
+            ["fogueira", 0.02, 0.06, 1.15, 0],
+            ["cabana_palha", -0.66, 0.16, 1.0, cara(-0.66, 0.16)], ["cabana_palha_b", 0.64, 0.24, 1.0, cara(0.64, 0.24)],
+            ["cabana_palha", 0.12, 0.72, 0.95, cara(0.12, 0.72)], ["tenda_couro", -0.3, -0.64, 1.0, cara(-0.3, -0.64)], ["tenda_couro", 0.5, -0.54, 0.9, cara(0.5, -0.54)],
+            ["palheiro", -0.7, -0.42, 0.9, 1], ["caixotes", 0.8, -0.05, 0.8, 2],
+            ["resource_lumber", 0.2, -0.9, 0.5, 1], ["rock_single_B", -0.5, 0.78, 0.8, 2],
+            ["flag_" + cor, 0.3, -0.12, 0.6, 0]],
         2: [["praca", 0, 0.02, 1.1, 1],
-            [`building_home_A_${cor}`, -0.56, 0.28, 0.72, 0], [`building_home_B_${cor}`, 0.56, 0.24, 0.72, 2], [`building_home_A_${cor}`, 0.02, -0.62, 0.68, 4],
-            [`building_well_${cor}`, 0.02, 0.1, 0.7, 0],
-            ["resource_lumber", 0.2, 0.74, 0.6, 1], ["resource_lumber", 0.74, -0.34, 0.55, 3],
-            ["tree_single_A", 0.84, 0.62, 0.65, 1], ["rock_single_C", -0.76, 0.76, 0.7, 5],
-            ["flag_" + cor, -0.24, -0.18, 0.7, 0]],
+            ["poco", 0.0, 0.0, 1.0, 0],
+            ["salao", 0.0, 0.72, 0.9, cara(0, 0.72)],
+            ["casa_palha", -0.66, 0.0, 1.0, cara(-0.66, 0)], ["casa_palha", 0.68, 0.05, 1.0, cara(0.68, 0.05)],
+            ["casa_madeira", -0.36, -0.62, 0.95, cara(-0.36, -0.62)], ["cabana_palha", 0.46, -0.62, 0.85, cara(0.46, -0.62)],
+            ["palheiro", 0.8, 0.52, 0.8, 2], ["caixotes", -0.82, -0.36, 0.8, 1],
+            ["palicada", -0.84, 0.62, 0.9, 1.4], ["palicada", 0.14, -0.96, 0.8, 0],
+            ["resource_lumber", 0.72, -0.5, 0.45, 3],
+            ["flag_" + cor, -0.2, -0.12, 0.65, 0]],
         3: [["praca", 0, 0, 1.12, 2],
-            [`building_church_${cor}`, -0.5, -0.36, 0.66, 3], [vermelho ? "building_market_red" : `building_home_B_${cor}`, 0.52, -0.3, 0.62, 3],
-            [`building_home_A_${cor}`, -0.62, 0.42, 0.6, 1], [`building_tower_A_${cor}`, 0.58, 0.48, 0.58, 0], [vermelho ? "building_tavern_red" : `building_home_A_${cor}`, 0.0, 0.66, 0.56, 3],
-            [`building_well_${cor}`, 0.0, 0.0, 0.5, 0],
-            ["tree_single_B", -0.86, 0.02, 0.65, 2], ["tree_single_A", 0.9, 0.04, 0.6, 5],
-            ["flag_" + cor, 0.16, -0.5, 0.65, 0]],
-        4: [["praca", 0, 0.12, 1.1, 3],
-            [`building_castle_${cor}`, 0, -0.14, 0.92, 3],
-            ["resource_lumber", 0.62, 0.66, 0.5, 2], ["rock_single_C", -0.7, 0.66, 0.8, 5],
-            ["tree_single_A", -0.9, -0.22, 0.65, 1], ["tree_single_B", 0.9, -0.24, 0.65, 4],
-            ["flag_" + cor, 0.4, 0.56, 0.7, 0], ["flag_" + cor, -0.4, 0.56, 0.7, 0]],
+            ["poco", 0.0, 0.02, 0.9, 0],
+            ["casa_pedra", -0.62, 0.38, 0.95, cara(-0.62, 0.38)], ["casa_pedra", 0.62, 0.36, 0.95, cara(0.62, 0.36)], ["casa_pedra", 0.0, 0.74, 0.9, cara(0, 0.74)],
+            ["casa_madeira", -0.7, -0.2, 0.9, cara(-0.7, -0.2)], ["casa_palha", 0.72, -0.2, 0.9, cara(0.72, -0.2)],
+            ["torre_vigia", -0.42, -0.7, 0.85, cara(-0.42, -0.7)], ["salao", 0.34, -0.68, 0.7, cara(0.34, -0.68)],
+            ["banca_" + cor, -0.2, -0.3, 0.8, 0.2], ["banca_" + cor, 0.22, -0.28, 0.8, -0.2], ["caixotes", 0.0, -0.4, 0.7, 1],
+            ["palicada", -0.9, 0.72, 0.8, 1.5], ["palicada", 0.9, 0.7, 0.8, -1.5],
+            ["flag_" + cor, 0.0, 0.28, 0.65, 0]],
+        4: [["praca", 0, 0.1, 1.15, 3],
+            ["castelo_" + cor, 0, 0.04, 0.95, 0],
+            ["caixotes", 0.5, -0.96, 0.8, 1], ["resource_lumber", -0.5, -0.94, 0.5, 2]],
     }[nivel];
 }
 
@@ -140,7 +148,7 @@ export function criarPecasExtras(BABYLON, scene) {
     const mb = brasa("brilho_fogo", new BABYLON.Color3(1, 0.5, 0.12)); mb.alpha = 0.22; brilho.material = mb; partes.push(brilho);
     const fogo = BABYLON.Mesh.MergeMeshes(partes, true, true, undefined, false, true);
     fogo.name = "fogueira"; fogo.setEnabled(false);
-    return { boca_caverna: boca, fogueira: fogo };
+    return { boca_caverna: boca, fogueira: fogo, ...criarConstrucoes(BABYLON, scene) };
 }
 
 export function todasAsReceitas() {
@@ -194,21 +202,22 @@ export function todasAsReceitas() {
     for (const id of [0, 1]) {
         const cor = corDe(id);
         for (const nivel of [1, 2, 3, 4]) r[`capital${nivel}_${cor}`] = chao(capital(cor, nivel));
-        for (const casa of [`home_A_${cor}`, `home_B_${cor}`, `windmill_${cor}`, `tower_A_${cor}`])
-            r["casa_" + casa] = chao([["building_" + casa, 0, 0, 1, 1]]);
+        r[`casa_building_home_A_${cor}`] = chao([["casa_madeira", 0, -0.02, 1.0, 0], ["caixotes", 0.58, -0.45, 0.7, 2], ["resource_lumber", -0.6, -0.5, 0.45, 1]]);
+        r[`casa_building_home_B_${cor}`] = chao([["casa_palha", -0.05, 0.0, 1.05, 0], ["palheiro", 0.58, 0.18, 0.85, 1], ["caixotes", -0.6, -0.5, 0.7, 3]]);
+        r[`casa_building_windmill_${cor}`] = chao([["moinho", 0, 0.1, 1.1, 0], ["palheiro", 0.62, -0.42, 0.8, 2]]);
+        r[`casa_building_tower_A_${cor}`] = chao([["torre_vigia", 0, 0.0, 1.1, 0], ["palicada", 0, -0.6, 0.8, 0], ["caixotes", 0.6, 0.4, 0.7, 1]]);
     }
-    r.casa_market_red = chao([["building_market_red", 0, 0, 1, 1]]);
+    r.casa_market_red = chao([["banca_red", -0.28, 0, 1.0, 0.2], ["banca_red", 0.3, 0.12, 1.0, -0.2], ["caixotes", 0, -0.5, 0.8, 1]]);
     // casa em obra (o construtor está trabalhando)
     r.casa_obra = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...pedras(401, 2, { longe: 0.55 })]);
     // aventuras: caverna (monte de pedras com uma boca escura) e ruínas
-    const monte = [["rock_single_E", 0, 0.3, 3.6, 0.3], ["rock_single_D", -0.48, 0.12, 2.4, 1.2], ["rock_single_C", 0.5, 0.15, 2.2, 4.4]];
-    r.caverna = chao([...monte, ["boca_caverna", 0, -0.16, 1, 0], ...pedras(501, 3, { longe: 0.62, maxDist: 0.85 })], "hex_grass", 0, "rocha");
+    r.caverna = chao([["caverna_boca", 0, 0.05, 1.05, 0], ...pedras(501, 3, { longe: 0.8, maxDist: 0.95 })], "hex_grass", 0, "rocha");
     // explorada: a entrada fica tapada por pedras
-    r.caverna_vazia = chao([...monte, ["boca_caverna", 0, -0.16, 1, 0], ["rock_single_B", -0.1, -0.2, 1.8, 2], ["rock_single_A", 0.14, -0.24, 1.5, 4], ...pedras(502, 3, { longe: 0.62, maxDist: 0.85 })], "hex_grass", 0, "rocha");
+    r.caverna_vazia = chao([["caverna_boca", 0, 0.05, 1.05, 0], ["rock_single_B", -0.12, -0.62, 1.9, 2], ["rock_single_A", 0.14, -0.68, 1.6, 4], ["rock_single_C", 0.0, -0.76, 1.2, 1], ...pedras(502, 3, { longe: 0.8, maxDist: 0.95 })], "hex_grass", 0, "rocha");
     r.ruina = chao([["building_destroyed", 0, 0, 1, 2], ...pedras(601, 3, { longe: 0.5 })]);
     r.ruina_vazia = chao([["building_destroyed", 0, 0, 1, 2], ["resource_stone", 0.45, 0.35, 0.8, 1], ...pedras(602, 2, { longe: 0.5 })]);
     // zona de pesquisa: acampamento de escavação (ruína antiga sendo estudada, tenda, andaime e pedras)
-    r.pesquisa = chao([["building_destroyed", -0.12, -0.1, 0.95, 2], ["tent", 0.55, 0.4, 0.95, 3.4], ["building_scaffolding", -0.5, 0.42, 0.55, 1], ["resource_stone", 0.1, 0.6, 0.7, 1], ...pedras(701, 2, { longe: 0.55 })]);
+    r.pesquisa = chao([["building_destroyed", -0.12, -0.1, 0.95, 2], ["tenda_couro", 0.55, 0.4, 1.1, 3.4], ["building_scaffolding", -0.5, 0.42, 0.55, 1], ["resource_stone", 0.1, 0.6, 0.7, 1], ...pedras(701, 2, { longe: 0.55 })]);
     r.casa_grain = chao([["building_grain", 0, 0, 1, 1]]);
     // por cima de outra foto
     r.andaime = { base: null, grama: false, pecas: [["building_scaffolding", 0, 0.02, 0.6, 0]] };

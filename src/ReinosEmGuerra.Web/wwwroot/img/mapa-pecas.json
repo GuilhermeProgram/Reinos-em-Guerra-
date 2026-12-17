@@ -645,19 +645,19 @@
    1680,
    4312
   ],
-  "casa_home_A_red": [
+  "casa_building_home_A_red": [
    0,
    4704
   ],
-  "casa_home_B_red": [
+  "casa_building_home_B_red": [
    240,
    4704
   ],
-  "casa_windmill_red": [
+  "casa_building_windmill_red": [
    480,
    4704
   ],
-  "casa_tower_A_red": [
+  "casa_building_tower_A_red": [
    720,
    4704
   ],
@@ -677,19 +677,19 @@
    1680,
    4704
   ],
-  "casa_home_A_blue": [
+  "casa_building_home_A_blue": [
    0,
    5096
   ],
-  "casa_home_B_blue": [
+  "casa_building_home_B_blue": [
    240,
    5096
   ],
-  "casa_windmill_blue": [
+  "casa_building_windmill_blue": [
    480,
    5096
   ],
-  "casa_tower_A_blue": [
+  "casa_building_tower_A_blue": [
    720,
    5096
   ],
