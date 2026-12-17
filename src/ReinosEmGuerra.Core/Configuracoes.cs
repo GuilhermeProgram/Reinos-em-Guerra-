@@ -21,11 +21,12 @@ public sealed record Configuracoes
     public bool AnimacoesDeFundo { get; init; } = true;
 
     /// <summary>
-    /// Abre o mapa já em 3D. Desligado (padrão), o mapa abre em 2D visto de cima, que é bem mais leve;
-    /// o 3D continua a um Ctrl (ou um toque no botão "3D") de distância.
-    /// O nome mudou de "Cenario3D" de propósito: quem tinha o 3D salvo volta a começar no 2D.
+    /// Abre o mapa já em 3D (o mundo contínuo com relevo, que é a vista principal do jogo). Desligado, o mapa
+    /// abre no 2D visto de cima, que é bem mais leve; o outro modo continua a um Ctrl (ou um toque no botão
+    /// "2D/3D") de distância. Se o aparelho não conseguir abrir o 3D, o jogo cai sozinho para o 2D.
+    /// O nome mudou de "MapaEm3D" de propósito: quem tinha salvo o antigo padrão (2D) passa a começar no 3D.
     /// </summary>
-    public bool MapaEm3D { get; init; }
+    public bool Mundo3D { get; init; } = true;
 
     /// <summary>Mostra um contador de quadros por segundo (para conferir se o jogo está leve).</summary>
     public bool MostrarFps { get; init; }

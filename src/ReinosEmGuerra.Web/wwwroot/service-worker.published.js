@@ -54,8 +54,16 @@ async function onFetch(event) {
 
     const cache = await caches.open(cacheName);
     const guardado = await cache.match(request);
-    // O que não está no pacote offline (modelos 3D, motor 3D...) segue o caminho normal do navegador.
-    if (!guardado) return fetch(event.request);
+    // O que não está no pacote offline (imagens, modelos 3D, motor 3D...) sempre pergunta ao servidor se mudou
+    // (cache:'no-cache' = revalida; se não mudou, o servidor responde 304 e o arquivo local é reaproveitado).
+    // Antes seguia o cache normal do navegador, que no GitHub Pages guarda 10 minutos: imagens e texturas antigas
+    // apareciam junto com a versão nova do jogo.
+    if (!guardado) {
+        const mesmaOrigem = new URL(event.request.url).origin === self.location.origin;
+        return mesmaOrigem && !event.request.headers.has('range')
+            ? fetch(event.request, { cache: 'no-cache' })
+            : fetch(event.request);
+    }
 
     try {
         const resposta = await Promise.race([

@@ -5,7 +5,7 @@
 <PageTitle>Reinos em Guerra</PageTitle>
 
 <MapaEstrategia Ativo="_configCarregada"
-                ComecarEm3D="_config.MapaEm3D"
+                ComecarEm3D="_config.Mundo3D"
                 AnimacoesDeFundo="_config.AnimacoesDeFundo"
                 MostrarFps="_config.MostrarFps"
                 Imperador="@(_tela == Tela.Partida ? _imperadorDaPartida : null)"
@@ -120,9 +120,9 @@
                         <span>Mostrar dicas durante a partida</span>
                     </label>
                     <label class="alternar">
-                        <input type="checkbox" checked="@_config.MapaEm3D"
-                               @onchange="e => Alterar(_config with { MapaEm3D = (bool)e.Value! })" />
-                        <span>Abrir o mapa já em 3D (mais pesado; na partida, Ctrl ou o botão "3D" alternam)</span>
+                        <input type="checkbox" checked="@_config.Mundo3D"
+                               @onchange="e => Alterar(_config with { Mundo3D = (bool)e.Value! })" />
+                        <span>Abrir o mapa em 3D (desligue em aparelho fraco; na partida, Ctrl ou o botão "2D/3D" alternam)</span>
                     </label>
                     <label class="alternar">
                         <input type="checkbox" checked="@_config.MostrarFps"
@@ -178,7 +178,7 @@
 </main>
 
 <footer class="rodape @(_tela == Tela.Partida ? "oculto" : "")">
-    <span>v0.13.0</span>
+    <span>v0.13.1</span>
     <a href="https://github.com/GuilhermeProgram/Reinos-em-Guerra-" target="_blank" rel="noopener">GitHub</a>
 </footer>
 

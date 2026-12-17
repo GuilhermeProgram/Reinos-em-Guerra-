@@ -34,9 +34,9 @@ public class ConfiguracoesTests
     }
 
     [Fact]
-    public void Mapa_comeca_em_2D_por_padrao()
+    public void Mapa_comeca_em_3D_por_padrao()
     {
-        Assert.False(Configuracoes.Padrao.MapaEm3D);
+        Assert.True(Configuracoes.Padrao.Mundo3D);
         Assert.False(Configuracoes.Padrao.MostrarFps);
     }
 

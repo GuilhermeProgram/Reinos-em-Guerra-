@@ -71,6 +71,11 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     globalThis.__mapaReinos = scene; // ajuda a depurar pelo console
     // atmosfera: o mundo some numa névoa arroxeada ao longe, como nos jogos de estratégia modernos
     const haze = HAZE(BABYLON);
+    // O "horizonte" (papel ou mar além da malha) é só um pano de fundo: fica num grupo de desenho próprio, que
+    // sempre vai por baixo. Antes ele ficava na altura do mar e cortava o fundo do relevo, deixando uma mancha
+    // escura de borda serrilhada onde nada projetava sombra.
+    scene.setRenderingAutoClearDepthStencil(1, true, true, true);
+    scene.onNewMeshAddedObservable.add(m => { if (m.name !== "horizonte") m.renderingGroupId = 1; });
     scene.clearColor = new BABYLON.Color4(haze.r, haze.g, haze.b, 1);
     scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
     scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = FOG_D; scene.fogColor = haze;
@@ -81,14 +86,8 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     const sol = new BABYLON.DirectionalLight("sol", new BABYLON.Vector3(-PARA_O_SOL[0], -PARA_O_SOL[1], -PARA_O_SOL[2]), scene);
     sol.intensity = 1.05; sol.diffuse = new BABYLON.Color3(1, 0.96, 0.88);
     sol.position = new BABYLON.Vector3(30, 40, -20);
-    const sombras = new BABYLON.ShadowGenerator(celular ? 1024 : 2048, sol);
-    sombras.usePercentageCloserFiltering = true;
-    sombras.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW; // menos amostras por pixel
-    sombras.bias = 0.004;
-    // O cenário não se mexe: a sombra é calculada uma vez por desenho do mapa, não a cada quadro.
-    // (era o que mais pesava: todas as árvores eram desenhadas duas vezes por quadro)
-    sombras.getShadowMap().refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-    scene.metadata = { sombras };
+    // Sem mapa de sombras do motor: a sombra do relevo já vem calculada no próprio terreno (terra3d.js) e a
+    // de cada árvore, pedra e tropa é uma mancha colada nela. Nada projeta sombra a partir de um objeto.
 
     criarCamera();
 
@@ -167,7 +166,8 @@ function quadro() {
 }
 
 // Qualidade automática: se o navegador leva mais de 22 ms entre quadros (menos de ~45 quadros/s),
-// baixa a resolução e depois desliga as sombras. Só desce, nunca sobe (evita ficar piscando).
+// baixa a resolução e depois desliga as manchas de sombra. Só desce, nunca sobe (evita ficar piscando).
+let semManchas = false;
 let somaIntervalo = 0, chamadas = 0, ultimaChamada = 0, nivelQualidade = 0, segundosLentos = 0;
 function ajustarQualidade(msPorQuadro) {
     if (nivelQualidade >= 2 || !engine) return;
@@ -177,9 +177,7 @@ function ajustarQualidade(msPorQuadro) {
     nivelQualidade++;
     if (nivelQualidade === 1) engine.setHardwareScalingLevel(engine.getHardwareScalingLevel() * 1.5);
     if (nivelQualidade === 2) {
-        const sombras = scene?.metadata?.sombras;
-        if (sombras) sombras.getShadowMap().renderList.length = 0;
-        scene.shadowsEnabled = false;
+        semManchas = true; moldes.get("sombra_blob")?.setEnabled(false); // últimos recursos: sem as manchas de sombra
     }
     console.info("Mapa 3D: qualidade reduzida para", 3 - nivelQualidade, "de 3");
 }
@@ -338,11 +336,10 @@ function altoDe(nome) { pisoDe(nome); return moldes.get(nome)?.__alto ?? 1; }
 const coresPorMolde = new Map();
 function colocar(nome, pos, giro = 0, escala = 1, cor = null) {
     const m = moldes.get(nome);
-    if (!m) return;
+    if (!m || (semManchas && nome === "sombra_blob")) return;
     if (cor) { let l = coresPorMolde.get(nome); if (!l) coresPorMolde.set(nome, l = []); l.push(cor[0], cor[1], cor[2], 1); }
     if (!m.isEnabled()) {
         m.setEnabled(true);
-        m.receiveShadows = true;
         desenho.push(m);
     }
     const matriz = BABYLON.Matrix.Compose(
@@ -380,7 +377,7 @@ function desenhar(mapa) {
         matH.diffuseTexture = texturas.papel; matH.diffuseTexture.uScale = matH.diffuseTexture.vScale = 900 / 14;
         matH.emissiveColor = new BABYLON.Color3(0.1, 0.09, 0.07); matH.specularColor = BABYLON.Color3.Black();
     } else { matH.emissiveColor = new BABYLON.Color3(0.07, 0.21, 0.4); matH.disableLighting = true; }
-    horizonte.material = matH; horizonte.isPickable = false;
+    horizonte.material = matH; horizonte.isPickable = false; horizonte.renderingGroupId = 0;
     desenho.push(horizonte);
 
     // construções e lugares especiais, com as mesmas peças do 2D, apoiadas no relevo

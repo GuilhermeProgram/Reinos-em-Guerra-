@@ -86,7 +86,7 @@ export function construirTerreno(BABYLON, scene, mapa, texturas, opcoes) {
             const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
             const g = Math.exp(-d2 / (2 * SIGMA * SIGMA));
             soma += g;
-            if (!c) { w[0] += g; kn += 0; continue; }          // fora do mapa: mar (e desconhecido)
+            if (!c) { w[0] += g; if (opcoes.modo !== "jogo") kn += g; continue; }   // fora do mapa: mar (no jogo, desconhecido; no menu, mar à vista)
             w[c.cor === 3 && c.h !== 0 ? 3 : c.h] += g;
             ca += g * c.clima;
             if (c.vis > 0) kn += g;
@@ -134,6 +134,7 @@ export function construirTerreno(BABYLON, scene, mapa, texturas, opcoes) {
     // ---- 2. luz guardada nos vértices: sol, sombra das montanhas, cavidades ----
     const posicoes = new Float32Array(N * 3), normais = new Float32Array(N * 3), cores = new Float32Array(N * 4);
     const uv = new Float32Array(N * 2), uv2 = new Float32Array(N * 2), extra = new Float32Array(N * 4);
+    const SOMBRA = new Float32Array(N), DIFUSA = new Float32Array(N);
     const [sx, sy, sz] = PARA_O_SOL;
     const horiz = Math.hypot(sx, sz);
     for (let j = 0; j <= nz; j++) {
@@ -156,7 +157,14 @@ export function construirTerreno(BABYLON, scene, mapa, texturas, opcoes) {
             let media = 0;
             for (let a = 0; a < 8; a++) media += altura(x + Math.cos(a * Math.PI / 4) * 0.8, z + Math.sin(a * Math.PI / 4) * 0.8);
             media /= 8;
-            const ao = Math.min(1, Math.max(0.55, 1 - Math.max(0, media - h) * 1.3 + Math.max(0, h - media) * 0.3));
+            let ao = Math.min(1, Math.max(0.62, 1 - Math.max(0, media - h) * 1.0 + Math.max(0, h - media) * 0.3));
+            // Sombra e cavidade só valem onde há chão de verdade à vista: o fundo do mar (coberto pela água) e o
+            // papel do desconhecido ficam sem sombra nenhuma. Antes a sombra das margens caía no fundo do mar e
+            // aparecia como uma mancha escura (de borda serrilhada) onde a água some na névoa.
+            const real = suave(-0.1, 0.1, h) * campos[k * 8 + 1];
+            sombra = 1 - (1 - sombra) * real;
+            ao = 1 - (1 - ao) * real;
+            SOMBRA[k] = sombra;
 
             posicoes[k * 3] = x; posicoes[k * 3 + 1] = h; posicoes[k * 3 + 2] = z;
             normais[k * 3] = nxn; normais[k * 3 + 1] = nyn; normais[k * 3 + 2] = nzn;
@@ -172,10 +180,24 @@ export function construirTerreno(BABYLON, scene, mapa, texturas, opcoes) {
             const soma = viva + seca + flor + col + roch + areia || 1;
             cores[k * 4] = viva / soma; cores[k * 4 + 1] = seca / soma; cores[k * 4 + 2] = flor / soma; cores[k * 4 + 3] = col / soma;
             uv[k * 2] = roch / soma; uv[k * 2 + 1] = areia / soma;
-            uv2[k * 2] = difusa * sombra; uv2[k * 2 + 1] = ao;
+            DIFUSA[k] = difusa; uv2[k * 2 + 1] = ao;
             extra[k * 4] = 1 - campos[k * 8 + 1];                       // desconhecido (1) ou descoberto (0)
             extra[k * 4 + 1] = campos[k * 8 + 2];                       // visto antes, fora da vista agora
             extra[k * 4 + 2] = campos[k * 8 + 3]; extra[k * 4 + 3] = campos[k * 8 + 4];   // território dos reinos
+        }
+    }
+
+    // a sombra é calculada em passos de 0,28: um leve borrão tira o serrilhado da borda sem apagar a forma
+    for (let j = 0; j <= nz; j++) {
+        for (let i = 0; i <= nx; i++) {
+            let acc = 0, pesos = 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+                const ii = Math.min(nx, Math.max(0, i + di)), jj = Math.min(nz, Math.max(0, j + dj));
+                const peso = (di === 0 ? 2 : 1) * (dj === 0 ? 2 : 1);
+                acc += SOMBRA[jj * W + ii] * peso; pesos += peso;
+            }
+            const k = j * W + i;
+            uv2[k * 2] = DIFUSA[k] * (acc / pesos);
         }
     }
 
