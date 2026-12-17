@@ -1,5 +1,7 @@
 import { todasAsReceitas, receitaDaCelula, casasDasCapitais, criarPecasExtras } from "./receitas.js";
 import { montarMolde, criarTropa, definirPose } from "./tropas.js";
+import { construirTerreno, FOG_D, HAZE, PARA_O_SOL } from "./terra3d.js";
+import { criarPapel } from "./papel.js";
 // Mapa de estratégia em hexágonos 3D (Babylon.js).
 // O C# gera o mapa (terreno, reinos, fronteiras) e manda para cá só para desenhar.
 // Peças 3D: KayKit Medieval Hexagon Pack (CC0), juntas em modelos/pecas-mapa.glb.
@@ -67,13 +69,16 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     scene.skipPointerMovePicking = true;   // não procura objetos a cada movimento do mouse
     scene.autoClearDepthAndStencil = false;
     globalThis.__mapaReinos = scene; // ajuda a depurar pelo console
-    scene.clearColor = new BABYLON.Color4(0.52, 0.68, 0.78, 1);
+    // atmosfera: o mundo some numa névoa arroxeada ao longe, como nos jogos de estratégia modernos
+    const haze = HAZE(BABYLON);
+    scene.clearColor = new BABYLON.Color4(haze.r, haze.g, haze.b, 1);
     scene.ambientColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+    scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = FOG_D; scene.fogColor = haze;
 
     // luz do céu + sol inclinado (sombras curtas deixam o relevo legível)
     const ceu = new BABYLON.HemisphericLight("ceu", new BABYLON.Vector3(0.2, 1, 0.1), scene);
     ceu.intensity = 0.75; ceu.groundColor = new BABYLON.Color3(0.35, 0.3, 0.25);
-    const sol = new BABYLON.DirectionalLight("sol", new BABYLON.Vector3(-0.5, -1, 0.35), scene);
+    const sol = new BABYLON.DirectionalLight("sol", new BABYLON.Vector3(-PARA_O_SOL[0], -PARA_O_SOL[1], -PARA_O_SOL[2]), scene);
     sol.intensity = 1.05; sol.diffuse = new BABYLON.Color3(1, 0.96, 0.88);
     sol.position = new BABYLON.Vector3(30, 40, -20);
     const sombras = new BABYLON.ShadowGenerator(celular ? 1024 : 2048, sol);
@@ -102,6 +107,7 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
 
     try {
         await carregarMoldes();
+        carregarTexturas();
         await carregarPersonagens();
     } catch (e) { console.error(e); avisar("erro"); return false; }
 
@@ -193,10 +199,10 @@ export function mostrarMedidor(sim) {
 }
 
 function criarCamera() {
-    camera = new BABYLON.ArcRotateCamera("estrategia", -Math.PI / 2, 0.85, 30, BABYLON.Vector3.Zero(), scene);
-    camera.minZ = 0.5; camera.maxZ = 500; camera.fov = 0.7;
-    camera.lowerRadiusLimit = 8; camera.upperRadiusLimit = 48;
-    camera.lowerBetaLimit = 0.45; camera.upperBetaLimit = 1.15;
+    camera = new BABYLON.ArcRotateCamera("estrategia", -Math.PI / 2, 1.0, 26, BABYLON.Vector3.Zero(), scene);
+    camera.minZ = 0.5; camera.maxZ = 600; camera.fov = 0.7;
+    camera.lowerRadiusLimit = 6; camera.upperRadiusLimit = 48;
+    camera.lowerBetaLimit = 0.45; camera.upperBetaLimit = 1.3;
     camera.wheelDeltaPercentage = 0.015;
     camera.pinchDeltaPercentage = 0.004;
     // estratégia: arrastar com o botão esquerdo (ou um dedo) move o mapa; botão direito gira
@@ -298,13 +304,42 @@ async function carregarMoldes() {
     matP.diffuseColor = BABYLON.Color3.Black(); matP.disableLighting = true; matP.alpha = 0.42;
     penumbra.material = matP; penumbra.isPickable = false; penumbra.setEnabled(false);
     moldes.set("penumbra", penumbra);
+    // mancha de sombra embaixo de árvores e pedras (a sombra do sol só vale para o relevo, que é calculado antes)
+    const blob = BABYLON.MeshBuilder.CreateDisc("sombra_blob", { radius: 1, tessellation: 20 }, scene);
+    blob.rotation.x = Math.PI / 2; blob.bakeCurrentTransformIntoVertices();
+    const pos = blob.getVerticesData(BABYLON.VertexBuffer.PositionKind), cores = [];
+    for (let i = 0; i < blob.getTotalVertices(); i++) cores.push(0.03, 0.04, 0.03, Math.hypot(pos[i * 3], pos[i * 3 + 2]) < 0.01 ? 0.55 : 0);
+    blob.setVerticesData(BABYLON.VertexBuffer.ColorKind, cores); blob.hasVertexAlpha = true;
+    const matBlob = new BABYLON.StandardMaterial("sombra_blob", scene);
+    matBlob.disableLighting = true; matBlob.emissiveColor = BABYLON.Color3.White(); matBlob.specularColor = BABYLON.Color3.Black(); matBlob.zOffset = -1;
+    blob.material = matBlob; blob.isPickable = false; blob.setEnabled(false);
+    moldes.set("sombra_blob", blob);
     console.info("peças do mapa:", [...moldes.keys()].length);
 }
 
+let texturas = null, terra = null;
+function carregarTexturas() {
+    const t = n => { const x = new BABYLON.Texture(base() + "img/solo-" + n + ".webp", scene); return x; };
+    texturas = { viva: t("viva"), seca: t("seca"), floresta: t("floresta"), colina: t("colina"), rocha: t("rocha"),
+        papel: new BABYLON.Texture(criarPapel().toDataURL("image/png"), scene) };
+    for (const x of Object.values(texturas)) { x.wrapU = x.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; x.anisotropicFilteringLevel = 4; }
+}
+
+/** Quanto falta da base da peça até o chão (as peças KayKit têm a base em alturas diferentes). */
+function pisoDe(nome) {
+    const m = moldes.get(nome);
+    if (!m) return 0;
+    if (m.__piso === undefined) { m.refreshBoundingInfo(); const b = m.getBoundingInfo().boundingBox; m.__piso = b.minimumWorld.y; m.__alto = b.maximumWorld.y - b.minimumWorld.y; }
+    return m.__piso;
+}
+function altoDe(nome) { pisoDe(nome); return moldes.get(nome)?.__alto ?? 1; }
+
 /** Uma cópia leve (thin instance) da peça na posição, girada em passos de 60°. */
-function colocar(nome, pos, giro = 0, escala = 1) {
+const coresPorMolde = new Map();
+function colocar(nome, pos, giro = 0, escala = 1, cor = null) {
     const m = moldes.get(nome);
     if (!m) return;
+    if (cor) { let l = coresPorMolde.get(nome); if (!l) coresPorMolde.set(nome, l = []); l.push(cor[0], cor[1], cor[2], 1); }
     if (!m.isEnabled()) {
         m.setEnabled(true);
         m.receiveShadows = true;
@@ -323,49 +358,62 @@ function sorteio(q, r, n) { const h = Math.abs(Math.sin(q * 127.1 + r * 311.7) *
 function desenhar(mapa) {
     limpar();
     mapaAtual = mapa;
-    const sombras = scene.metadata.sombras;
     const porPos = new Map(mapa.celulas.map(c => [c.q + "," + c.r, c]));
     const capitais = new Map(mapa.reinos.map(r => [r.capitalQ + "," + r.capitalR, r]));
 
-    // as mesmas receitas do 2D (receitas.js): praias, variações de campo, capital por nível...
+    // as mesmas receitas do 2D (receitas.js) dizem o que fica em cada lugar especial (capital, casas, cavernas...)
     const casas = casasDasCapitais(mapa, porPos);
+    const especiais = new Set(casas.keys());
 
+    // o terreno inteiro é uma malha só, com relevo; o que o C# manda (hexágonos) vira altura e cor
+    const t0 = performance.now();
+    terra = construirTerreno(BABYLON, scene, mapa, texturas, { modo, especiais, observadores });
+    console.info("terreno 3D montado em", Math.round(performance.now() - t0), "ms");
+    desenho.push(terra.malha, terra.agua);
+
+    // fora da malha: papel (jogo) ou mar (menu), até o horizonte
+    const lim = terra.limites;
+    const horizonte = BABYLON.MeshBuilder.CreateGround("horizonte", { width: 900, height: 900 }, scene);
+    horizonte.position = new BABYLON.Vector3((lim.minX + lim.maxX) / 2, modo === "jogo" ? -0.002 : -0.62, (lim.minZ + lim.maxZ) / 2);
+    const matH = new BABYLON.StandardMaterial("horizonte", scene);
+    if (modo === "jogo") {
+        matH.diffuseTexture = texturas.papel; matH.diffuseTexture.uScale = matH.diffuseTexture.vScale = 900 / 14;
+        matH.emissiveColor = new BABYLON.Color3(0.1, 0.09, 0.07); matH.specularColor = BABYLON.Color3.Black();
+    } else { matH.emissiveColor = new BABYLON.Color3(0.07, 0.21, 0.4); matH.disableLighting = true; }
+    horizonte.material = matH; horizonte.isPickable = false;
+    desenho.push(horizonte);
+
+    // construções e lugares especiais, com as mesmas peças do 2D, apoiadas no relevo
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
     for (const c of mapa.celulas) {
         const p = centro(c.q, c.r);
-        const giro = sorteio(c.q, c.r, 6);
-        const vis = c.vis ?? 2;
         if (c.terreno !== "Agua") { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
-        if (vis === 0) { colocar("nevoa", p); continue; }
-        if (vis === 1) colocar("penumbra", p);
+        const vis = c.vis ?? 2;
+        if (vis === 0 && modo === "jogo") continue;
+        const chave = c.q + "," + c.r;
+        const capital = capitais.get(chave);
+        if (!(capital || c.casa > 0 || c.local || casas.has(chave))) continue;
         const receita = receitas[receitaDaCelula(c, mapa, porPos, casas, tabelaCosta)];
         if (!receita) continue;
-        colocar(receita.base, p, receita.giroBase ?? 0);
-        if (receita.solo) colocar("solo_" + receita.solo, p, giro);
-        for (const [nome, dx, dz, k, g] of receita.pecas) colocar(nome, new BABYLON.Vector3(p.x + dx, p.y, p.z + dz), g, k);
-        const capital = capitais.get(c.q + "," + c.r);
-        if (capital?.obra) colocar("building_scaffolding", new BABYLON.Vector3(p.x, p.y, p.z + 0.02), 0, 0.6);
+        for (const [nome, dx, dz, k, g] of receita.pecas) {
+            if (nome === "building_grain") continue;            // o campo de grão é uma placa hexagonal: fica estranho sem o tabuleiro
+            const x = p.x + dx, z = p.z + dz;
+            const y = terra.altura(x, z) - pisoDe(nome) * k + (nome === "praca" ? 0.035 : 0);
+            colocar(nome, new BABYLON.Vector3(x, y, z), g, k);
+        }
+        if (capital?.obra) colocar("building_scaffolding", new BABYLON.Vector3(p.x, terra.altura(p.x, p.z) - pisoDe("building_scaffolding") * 0.6, p.z + 0.02), 0, 0.6);
     }
-    sombras.getShadowMap().resetRefreshCounter(); // recalcula a sombra uma vez para o mapa novo
+    espalharNatureza();
+
+    for (const [nome, lista] of coresPorMolde) moldes.get(nome)?.thinInstanceSetBuffer("color", new Float32Array(lista), 4, false);
+    coresPorMolde.clear();
     for (const m of desenho) {
+        if (!m.thinInstanceBufferUpdated) continue;
         m.thinInstanceBufferUpdated("matrix");
         m.thinInstanceRefreshBoundingInfo(true);
-        if (!/^(hex_|nevoa|penumbra|solo_|praca|fogueira)/.test(m.name)) sombras.addShadowCaster(m, false);
-        if (m.name === "nevoa") m.receiveShadows = false;
     }
 
-    // mar além do mapa, até o horizonte
-    const mar = BABYLON.MeshBuilder.CreateGround("mar", { width: 400, height: 400 }, scene);
-    mar.position = new BABYLON.Vector3((minX + maxX) / 2, -0.22, (minZ + maxZ) / 2);
-    const matMar = new BABYLON.StandardMaterial("mar", scene);
-    // mesma cor dos hexágonos de água, sem luz (senão fica mais escuro que eles)
-    matMar.emissiveColor = new BABYLON.Color3(0.16, 0.42, 0.61);
-    matMar.disableLighting = true;
-    mar.material = matMar; mar.isPickable = false;
-    desenho.push(mar);
-
     desenharTerritorios(mapa, porPos);
-    criarNuvens(minX, maxX, minZ, maxZ);
     coresDosReinos = new Map(mapa.reinos.map(r => [r.id, r.cor]));
     sincronizarUnidades(mapa.unidades ?? [], porPos);
 
@@ -376,58 +424,54 @@ function desenhar(mapa) {
         camera.alpha = -Math.PI / 2; // norte para cima, igual ao mapa 2D
     }
 
-    // chão invisível só para saber em qual hexágono o jogador tocou
-    const chao = BABYLON.MeshBuilder.CreateGround("toque", { width: 400, height: 400 }, scene);
-    chao.position = mar.position.clone(); chao.position.y = 0;
+    // chão invisível só para o toque que cair fora da malha
+    const chao = BABYLON.MeshBuilder.CreateGround("toque", { width: 600, height: 600 }, scene);
+    chao.position = new BABYLON.Vector3((lim.minX + lim.maxX) / 2, 0, (lim.minZ + lim.maxZ) / 2);
     chao.visibility = 0; chao.isPickable = true;
     desenho.push(chao);
 }
 
-function desenharTerritorios(mapa, porPos) {
-    for (const reino of mapa.reinos) {
-        const cor = BABYLON.Color3.FromHexString(reino.cor);
-
-        // tinta leve sobre o território
-        const tinta = BABYLON.MeshBuilder.CreateDisc("territorio" + reino.id, { radius: RAIO * 0.97, tessellation: 6 }, scene);
-        tinta.rotation.x = Math.PI / 2; tinta.rotation.y = Math.PI / 6;
-        tinta.bakeCurrentTransformIntoVertices();
-        const mat = new BABYLON.StandardMaterial("tinta" + reino.id, scene);
-        mat.diffuseColor = cor; mat.emissiveColor = cor.scale(0.5); mat.alpha = 0.22;
-        mat.disableLighting = true; mat.zOffset = -2;
-        tinta.material = mat; tinta.isPickable = false;
-
-        // fronteira: um traço em cada lado do hexágono que encosta em outro dono (ou no mar)
-        const traco = BABYLON.MeshBuilder.CreateBox("fronteira" + reino.id, { width: RAIO * 0.42, height: 0.05, depth: 0.16 }, scene);
-        const matT = new BABYLON.StandardMaterial("fronteira" + reino.id, scene);
-        matT.emissiveColor = cor; matT.diffuseColor = cor; matT.disableLighting = true;
-        traco.material = matT; traco.isPickable = false;
-        let tracos = 0;
-        for (const c of mapa.celulas) {
-            if (c.dono !== reino.id || (c.vis ?? 2) === 0) continue;
-            tinta.thinInstanceAdd(BABYLON.Matrix.Translation(...centro(c.q, c.r).add(new BABYLON.Vector3(0, 0.03, 0)).asArray()), false);
-            const a = centro(c.q, c.r);
-            for (const [dq, dr] of [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]) {
-                const viz = porPos.get((c.q + dq) + "," + (c.r + dr));
-                if (viz && viz.dono === reino.id && (viz.vis ?? 2) !== 0) continue;
-                const b = centro(c.q + dq, c.r + dr);
-                const meio = a.add(b).scale(0.5);
-                const dir = b.subtract(a).normalize();
-                const lado = new BABYLON.Vector3(-dir.z, 0, dir.x).scale(RAIO / 2);
-                const recuo = dir.scale(-0.08); // um pouco para dentro, para as duas cores não se sobreporem
-                const giro = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, Math.atan2(-lado.z, lado.x));
-                // dois traços por lado: fica tracejado, como nos mapas de estratégia clássicos
-                for (const f of [-0.5, 0.5]) {
-                    const pos = meio.add(lado.scale(f)).add(recuo); pos.y = 0.1;
-                    traco.thinInstanceAdd(BABYLON.Matrix.Compose(BABYLON.Vector3.One(), giro, pos), false);
-                    tracos++;
+/** Árvores, pedras e arbustos espalhados pelo relevo: muitos e pequenos (floresta densa, colinas ralas, pedras na montanha). */
+function espalharNatureza() {
+    const lim = terra.limites, passo = 0.3;
+    const h2 = (i, j, k) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const alvoArvore = 0.62, alvoPedra = 0.13;
+    const kArv = nome => alvoArvore / altoDe(nome), kPed = nome => alvoPedra / altoDe(nome);
+    const arvores = ["tree_single_A", "tree_single_B"], pedras = ["rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E"];
+    let n = 0;
+    for (let i = 0, gx = lim.minX; gx < lim.maxX; gx += passo, i++) {
+        for (let j = 0, gz = lim.minZ; gz < lim.maxZ; gz += passo, j++) {
+            const x = gx + (h2(i, j, 1) - 0.5) * passo, z = gz + (h2(i, j, 2) - 0.5) * passo;
+            const a = terra.amostrar(x, z);
+            if (a.kn < 0.9 || a.esp > 0.12) continue;
+            const alt = terra.altura(x, z);
+            if (alt < 0.12) continue;
+            const inclinacao = Math.hypot(terra.altura(x + 0.15, z) - alt, terra.altura(x, z + 0.15) - alt) / 0.15;
+            const [, campo, floresta, colina, montanha] = a.w;
+            const pArvore = Math.pow(floresta, 1.4) * 0.9 + colina * 0.05 * (alt < 0.9 ? 1 : 0) + campo * 0.018 + montanha * 0.1 * (alt < 1.1 ? 1 : 0);
+            const pPedra = montanha * 0.1 + colina * 0.06 + campo * 0.02 + floresta * 0.03;
+            const r1 = h2(i, j, 3), r2 = h2(i, j, 4);
+            if (inclinacao < 0.85 && r1 < pArvore) {
+                const nome = arvores[h2(i, j, 5) < 0.55 ? 0 : 1], k = kArv(nome) * (0.7 + 0.6 * h2(i, j, 6));
+                {
+                    // cada árvore com um tom de verde um pouco diferente (algumas mais amareladas, outras mais frias)
+                    const v = 0.78 + 0.4 * h2(i, j, 11), q = h2(i, j, 12);
+                    colocar(nome, new BABYLON.Vector3(x, alt - pisoDe(nome) * k - 0.02, z), h2(i, j, 7) * 6, k, [v * (0.9 + 0.35 * q), v, v * (1.1 - 0.35 * q)]);
                 }
+                colocar("sombra_blob", new BABYLON.Vector3(x + 0.1, alt + 0.025, z + 0.08), 0, 0.3 * k / kArv(nome) * 1);
+                n++;
+            } else if (r2 < pPedra) {
+                const nome = pedras[Math.floor(h2(i, j, 8) * 5)], k = kPed(nome) * (0.5 + 0.9 * Math.pow(h2(i, j, 9), 2.5));
+                { const v = 0.7 + 0.35 * h2(i, j, 13); colocar(nome, new BABYLON.Vector3(x, alt - pisoDe(nome) * k - 0.03, z), h2(i, j, 10) * 6, k, [v * 1.04, v * 0.95, v * 0.9]); }
+                n++;
             }
         }
-        for (const m of [tinta, traco]) { m.thinInstanceBufferUpdated("matrix"); m.thinInstanceRefreshBoundingInfo(false); desenho.push(m); }
-        if (!tracos) traco.setEnabled(false);
     }
+    console.info("natureza espalhada:", n);
+}
 
-    // anel que marca o hexágono tocado
+function desenharTerritorios(mapa, porPos) {
+    // as cores e a fronteira dos reinos agora são desenhadas no shader do terreno; sobra o anel de seleção
     destaque = BABYLON.MeshBuilder.CreateTorus("destaque", { diameter: RAIO * 1.7, thickness: 0.08, tessellation: 6 }, scene);
     destaque.rotation.y = Math.PI / 6;
     const matD = new BABYLON.StandardMaterial("destaque", scene);
@@ -460,12 +504,12 @@ function configurarToque() {
     // toque rápido (sem arrastar) escolhe o hexágono
     scene.onPointerObservable.add(info => {
         if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || !mapaAtual || modo !== "jogo") return;
-        const pick = scene.pick(scene.pointerX, scene.pointerY, m => m.name === "toque");
+        const pick = scene.pick(scene.pointerX, scene.pointerY, m => m.name === "terreno" || m.name === "toque");
         if (!pick?.hit) return;
         const { q, r } = hexDoPonto(pick.pickedPoint.x, pick.pickedPoint.z);
         const cel = mapaAtual.celulas.find(c => c.q === q && c.r === r);
         if (!cel) return;
-        destaque.position = centro(q, r).add(new BABYLON.Vector3(0, cel.terreno === "Agua" ? -0.1 : 0.15, 0));
+        { const c0 = centro(q, r); destaque.position = new BABYLON.Vector3(c0.x, alturaEm(c0.x, c0.z) + 0.12, c0.z); }
         destaque.setEnabled(true);
         avisar("celula", `${q},${r}`);
     });
@@ -479,8 +523,8 @@ async function carregarPersonagens() {
         personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
 }
 
-/** Altura do chão de cada terreno (colina é mais alta que campo). */
-function alturaDo(terreno) { return terreno === "Colina" ? 0.32 : 0; }
+/** Altura do chão num ponto do mundo (o mar fica no nível 0). */
+function alturaEm(x, z) { return Math.max(0, terra?.altura(x, z) ?? 0); }
 
 function sincronizarUnidades(lista, porPos) {
     const ids = new Set(lista.map(u => u.id));
@@ -491,7 +535,7 @@ function sincronizarUnidades(lista, porPos) {
         if (u.andando) continue;
         definirPose(u.tropa, dados.ocupada ? "trabalhando" : "parado");
         const cel = porPos.get(dados.q + "," + dados.r);
-        u.raiz.position = centro(dados.q, dados.r).add(new BABYLON.Vector3(0, alturaDo(cel?.terreno), 0));
+        { const c0 = centro(dados.q, dados.r); u.raiz.position = new BABYLON.Vector3(c0.x, alturaEm(c0.x, c0.z), c0.z); }
         u.q = dados.q; u.r = dados.r;
     }
 }
@@ -520,7 +564,7 @@ export function animarMovimento(id, caminho, terrenos) {
     limparAlcance();
     u.andando = true;
     definirPose(u.tropa, "andando");
-    const pontos = caminho.map(([q, r], i) => centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]), 0)));
+    const pontos = caminho.map(([q, r]) => { const c0 = centro(q, r); return new BABYLON.Vector3(c0.x, alturaEm(c0.x, c0.z), c0.z); });
     return new Promise(ok => {
         let i = 0, t = 0, de = u.raiz.position.clone();
         const obs = scene.onBeforeRenderObservable.add(() => {
@@ -530,6 +574,7 @@ export function animarMovimento(id, caminho, terrenos) {
             u.raiz.rotation.y = BABYLON.Scalar.LerpAngle(u.raiz.rotation.y, alvoGiro, 0.25);
             t += engine.getDeltaTime() / 1000 / 0.45; // 0,45 s por hexágono
             u.raiz.position = BABYLON.Vector3.Lerp(de, para, Math.min(1, t));
+            u.raiz.position.y = alturaEm(u.raiz.position.x, u.raiz.position.z);
             if (t < 1) return;
             i++; t = 0; de = para.clone();
             if (i < pontos.length) return;
@@ -563,8 +608,13 @@ export function mostrarAlcance(id, lista, terrenos) {
         m.emissiveColor = new BABYLON.Color3(1, 0.86, 0.45); m.disableLighting = true; m.alpha = 0.35;
         marcasAlcance.material = m; marcasAlcance.isPickable = false;
     }
-    lista.forEach(([q, r], i) => marcasAlcance.thinInstanceAdd(
-        BABYLON.Matrix.Translation(...centro(q, r).add(new BABYLON.Vector3(0, alturaDo(terrenos?.[i]) + 0.06, 0)).asArray()), false));
+    lista.forEach(([q, r]) => {
+        const c0 = centro(q, r);
+        // o disco é plano: fica na altura do ponto mais alto do hexágono, para não afundar na encosta
+        let topo = alturaEm(c0.x, c0.z);
+        for (let a = 0; a < 6; a++) topo = Math.max(topo, alturaEm(c0.x + Math.cos(a * Math.PI / 3) * 0.8, c0.z + Math.sin(a * Math.PI / 3) * 0.8));
+        marcasAlcance.thinInstanceAdd(BABYLON.Matrix.Translation(c0.x, topo + 0.07, c0.z), false);
+    });
     marcasAlcance.thinInstanceBufferUpdated("matrix");
     marcasAlcance.thinInstanceRefreshBoundingInfo(false);
     marcasAlcance.setEnabled(lista.length > 0);
@@ -601,7 +651,9 @@ function limpar() {
     for (const o of observadores) scene.onBeforeRenderObservable.remove(o);
     observadores = [];
     for (const m of desenho) {
-        if (moldes && moldes.get(m.name) === m) { m.thinInstanceCount = 0; m.setEnabled(false); m.thinInstanceSetBuffer("matrix", null); continue; }
+        if (moldes && moldes.get(m.name) === m) { m.thinInstanceCount = 0; m.setEnabled(false); m.thinInstanceSetBuffer("matrix", null); m.thinInstanceSetBuffer("color", null); continue; }
+        // as texturas do chão são compartilhadas entre redesenhos: apaga a malha e o material, mas não elas
+        if (/^(terreno|agua|horizonte)$/.test(m.name)) { const mat = m.material; m.dispose(false, false); mat?.dispose(false, false); continue; }
         // nuvens são cópias das peças e dividem a textura com elas: não apagar a textura junto
         m.dispose(false, !m.name.startsWith("nuvem"));
     }
