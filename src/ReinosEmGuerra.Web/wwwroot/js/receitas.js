@@ -212,6 +212,17 @@ export function todasAsReceitas() {
     r.cidade_nova = chao([["praca", 0, 0.02, 0.95, 2], ["poco", 0, 0.02, 0.9, 0],
         ["casa_palha", -0.5, 0.2, 0.92, cara(-0.5, 0.2)], ["casa_madeira", 0.52, 0.18, 0.88, cara(0.52, 0.18)], ["cabana_palha", 0.0, 0.62, 0.85, cara(0, 0.62)],
         ["salao", 0.0, -0.66, 0.6, 3], ["palheiro", 0.72, -0.4, 0.8, 1], ["caixotes", -0.7, -0.4, 0.7, 2], ["palicada", -0.62, 0.78, 0.7, 1.5], ["flag_red", 0.2, -0.1, 0.55, 0]]);
+    // arredores das cidades: vilarejos pequenos nos hexágonos vizinhos, que crescem com o nível (ver casasDasCapitais)
+    const A = (x, z, tx = 0, tz = 0) => cara(x, z, tx, tz);
+    const arr = (n, v, pecas) => { r[`arrabalde${n}${v}`] = chao([["praca", 0, 0.02, 0.62, n + (v === "A" ? 0 : 3)], ...pecas]); };
+    arr(1, "A", [["cabana_palha", -0.32, 0.18, 0.82, A(-0.32, 0.18)], ["palheiro", 0.46, -0.1, 0.78, 1], ["caixotes", 0.08, -0.52, 0.7, 2], ["resource_lumber", 0.4, 0.5, 0.4, 1]]);
+    arr(1, "B", [["tenda_couro", 0.0, 0.3, 0.85, A(0, 0.3)], ["cabana_palha_b", -0.46, -0.26, 0.78, A(-0.46, -0.26)], ["palheiro", 0.5, -0.3, 0.72, 2], ...pedras(1501, 2, { longe: 0.5 })]);
+    arr(2, "A", [["casa_palha", -0.44, 0.12, 0.85, A(-0.44, 0.12)], ["casa_madeira", 0.46, 0.14, 0.82, A(0.46, 0.14)], ["palheiro", 0.02, -0.55, 0.75, 1], ["palicada", 0.0, 0.8, 0.75, 0], ["caixotes", -0.5, -0.5, 0.65, 1]]);
+    arr(2, "B", [["casa_madeira", -0.42, -0.2, 0.84, A(-0.42, -0.2)], ["cabana_palha", 0.42, -0.3, 0.8, A(0.42, -0.3)], ["palheiro", 0.1, 0.52, 0.78, 3], ["caixotes", 0.56, 0.3, 0.65, 2], ["palicada", -0.66, 0.54, 0.7, 1.4]]);
+    arr(3, "A", [["poco", 0, 0.0, 0.7, 0], ["casa_madeira", -0.52, 0.02, 0.82, A(-0.52, 0.02)], ["casa_pedra", 0.52, 0.06, 0.8, A(0.52, 0.06)], ["casa_palha", 0.0, 0.58, 0.8, A(0, 0.58)], ["banca_red", 0.0, -0.58, 0.7, 0.1], ["palicada", -0.7, -0.5, 0.65, 1.5]]);
+    arr(3, "B", [["casa_pedra", -0.5, -0.12, 0.8, A(-0.5, -0.12)], ["casa_pedra", 0.5, -0.06, 0.78, A(0.5, -0.06)], ["moinho", 0.0, 0.5, 0.8, 0], ["palheiro", 0.0, -0.58, 0.7, 1], ["caixotes", -0.6, 0.5, 0.65, 2]]);
+    arr(4, "A", [["poco", 0, 0.0, 0.65, 0], ["casa_pedra", -0.52, 0.18, 0.82, A(-0.52, 0.18)], ["casa_pedra", 0.52, 0.2, 0.82, A(0.52, 0.2)], ["casa_madeira", 0.0, -0.56, 0.8, A(0, -0.56)], ["caixotes", 0.0, 0.62, 0.65, 1], ["palicada", -0.74, -0.4, 0.65, 1.5]]);
+    arr(4, "B", [["moinho", 0.0, 0.1, 0.9, 0], ["casa_pedra", -0.6, -0.42, 0.78, A(-0.6, -0.42)], ["torre_vigia", 0.58, -0.42, 0.7, A(0.58, -0.42)], ["casa_madeira", -0.5, 0.52, 0.75, A(-0.5, 0.52)], ["caixotes", 0.56, 0.5, 0.65, 2]]);
     // casa em obra (o construtor está trabalhando)
     r.casa_obra = chao([["building_scaffolding", 0, 0, 0.95, 1], ["resource_lumber", 0.5, 0.4, 0.8, 2], ...pedras(401, 2, { longe: 0.55 })]);
     // aventuras: caverna (monte de pedras com uma boca escura) e ruínas
@@ -248,7 +259,36 @@ export function casasDasCapitais(mapa, porPos) {
             if (c && c.dono === reino.id && c.terreno === "Campo") casas.set(c.q + "," + c.r, opcoes[i++ % opcoes.length]);
         }
     }
+    arrabaldes(mapa, porPos, casas);
     return casas;
+}
+
+/** Quantos hexágonos de arredores cada nível de capital ganha (uma aldeia ainda não tem nenhum). */
+const ARREDORES_POR_NIVEL = [0, 2, 3, 5];
+
+/**
+ * Vilarejos em volta da capital do jogador e das cidades fundadas: só enfeite, sobre campo livre do próprio reino.
+ * Crescem com o nível da capital e com o território. As casas feitas pelo construtor contam como arredor.
+ */
+function arrabaldes(mapa, porPos, casas) {
+    const centros = [];
+    for (const reino of mapa.reinos) if (reino.casasManuais) centros.push({ q: reino.capitalQ, r: reino.capitalR, dono: reino.id, nivel: reino.nivel ?? 1, vagas: ARREDORES_POR_NIVEL[(reino.nivel ?? 1) - 1] });
+    for (const c of mapa.celulas) if (c.cidade === 2) centros.push({ q: c.q, r: c.r, dono: c.dono, nivel: 1, vagas: 1 });
+    for (const ce of centros) {
+        let vagas = ce.vagas;
+        const livres = [], inicio = sorteio(ce.q, ce.r, 6);
+        for (let k = 0; k < 6; k++) {
+            const [dq, dr] = VIZINHOS[(inicio + k) % 6];
+            const c = porPos.get((ce.q + dq) + "," + (ce.r + dr));
+            if (!c || c.dono !== ce.dono) continue;
+            if (c.casa > 0) { vagas--; continue; }
+            if (c.terreno !== "Campo" || c.local || c.cidade > 0 || casas.has(c.q + "," + c.r)) continue;
+            if (mapa.reinos.some(re => re.capitalQ === c.q && re.capitalR === c.r)) continue;
+            livres.push(c);
+        }
+        for (const c of livres.slice(0, Math.max(0, vagas)))
+            casas.set(c.q + "," + c.r, `arrabalde${ce.nivel}${"AB"[sorteio(c.q, c.r, 2)]}`);
+    }
 }
 
 /**
