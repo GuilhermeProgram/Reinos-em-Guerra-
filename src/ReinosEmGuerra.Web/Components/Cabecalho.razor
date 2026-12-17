@@ -1,0 +1,20 @@
+@*
+    Cabeçalho dos painéis do jogo: medalhão hexagonal com o ícone, título em Cinzel e uma linha de apoio.
+    O hexágono repete a forma do mapa, para a interface parecer parte do mesmo mundo.
+*@
+<header class="cab">
+    <span class="medalhao"><span><Icone Nome="@Icone" /></span></span>
+    <div>
+        <h3>@Titulo</h3>
+        @if (!string.IsNullOrEmpty(Sub))
+        {
+            <p class="sub">@Sub</p>
+        }
+    </div>
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Icone { get; set; } = "";
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string? Sub { get; set; }
+}
