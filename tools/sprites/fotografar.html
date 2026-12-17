@@ -86,15 +86,68 @@ async function fotografar() {
     const m0 = moldes.get("hex_grass"); m0.refreshBoundingInfo();
     const topoGrama = m0.getBoundingInfo().boundingBox.maximumWorld.y;
 
-    // textura de grama: um hexágono fino por cima do chão
+    // chão: um hexágono fino por cima da peça, com a textura do clima/terreno (viva, flores, seca, floresta, colina, rocha)
+    const topoAgua = (() => { const m = moldes.get("hex_water"); m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximumWorld.y; })();
     const grama = BABYLON.MeshBuilder.CreateDisc("grama", { radius: RAIO * 0.985, tessellation: 6 }, scene);
     grama.rotation.x = Math.PI / 2; grama.rotation.y = Math.PI / 6;
     grama.bakeCurrentTransformIntoVertices();
-    const matG = new BABYLON.StandardMaterial("grama", scene);
-    matG.diffuseTexture = new BABYLON.Texture("img/textura-grama.webp", scene);
-    matG.diffuseTexture.uScale = matG.diffuseTexture.vScale = 0.55;
-    matG.specularColor = BABYLON.Color3.Black();
-    grama.material = matG; grama.setEnabled(false);
+    grama.setEnabled(false);
+    const solos = {};
+    for (const nome of ["viva", "flores", "seca", "floresta", "colina", "rocha", "agua"]) {
+        const mat = new BABYLON.StandardMaterial("solo_" + nome, scene);
+        mat.diffuseTexture = new BABYLON.Texture("img/solo-" + nome + ".webp", scene);
+        mat.diffuseTexture.uScale = mat.diffuseTexture.vScale = nome === "agua" ? 0.7 : 0.55;
+        mat.specularColor = BABYLON.Color3.Black();
+        if (nome === "agua") { mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true; }
+        solos[nome] = mat;
+    }
+    // praça de terra batida das capitais: uma mancha irregular, desenhada uma vez só (não repete)
+    const disco1 = BABYLON.MeshBuilder.CreateDisc("praca", { radius: 0.9, tessellation: 40 }, scene);
+    disco1.rotation.x = Math.PI / 2; disco1.bakeCurrentTransformIntoVertices(); disco1.setEnabled(false);
+    const matPraca = new BABYLON.StandardMaterial("praca", scene);
+    matPraca.diffuseTexture = new BABYLON.Texture("img/solo-praca.webp", scene); matPraca.diffuseTexture.hasAlpha = true;
+    matPraca.useAlphaFromDiffuseTexture = true; matPraca.specularColor = BABYLON.Color3.Black();
+    disco1.material = matPraca;
+
+    // sombra de contato: mancha escura e macia embaixo de árvores, pedras e casas (dá peso às peças)
+    const sombraDisco = BABYLON.MeshBuilder.CreateDisc("sombra_contato", { radius: 1, tessellation: 24 }, scene);
+    sombraDisco.rotation.x = Math.PI / 2; sombraDisco.bakeCurrentTransformIntoVertices(); sombraDisco.setEnabled(false);
+    {
+        const n = sombraDisco.getTotalVertices(), cores = [];
+        const pos = sombraDisco.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+        for (let i = 0; i < n; i++) { const d = Math.hypot(pos[i * 3], pos[i * 3 + 2]); cores.push(0.03, 0.04, 0.02, d < 0.01 ? 0.5 : 0); }
+        sombraDisco.setVerticesData(BABYLON.VertexBuffer.ColorKind, cores);
+        sombraDisco.hasVertexAlpha = true;
+        const m = new BABYLON.StandardMaterial("sombra_contato", scene);
+        m.disableLighting = true; m.emissiveColor = BABYLON.Color3.White(); m.specularColor = BABYLON.Color3.Black();
+        sombraDisco.material = m;
+    }
+    const raioSombra = nome =>
+        /^tree_single/.test(nome) ? 0.3 : /^rock_single/.test(nome) ? 0.17 : /^trees_.*large/.test(nome) ? 0.95 : /^trees_.*medium/.test(nome) ? 0.8
+        : /^trees_/.test(nome) ? 0.6 : /^hill/.test(nome) ? 0.95 : /^mountain/.test(nome) ? 1.05 : /castle/.test(nome) ? 0.85
+        : /^building_(well|grain|scaffolding)/.test(nome) ? 0.4 : /^building_/.test(nome) ? 0.5 : /^tent/.test(nome) ? 0.42
+        : /^resource_/.test(nome) ? 0.3 : /^flag_/.test(nome) ? 0.16 : 0;
+
+    // borda em relevo: escurece o contorno do hexágono (mais do lado da sombra) e põe um fio de luz do lado do sol
+    const cantos = (() => { const p = grama.getVerticesData(BABYLON.VertexBuffer.PositionKind); const l = []; for (let i = 1; i <= 6; i++) l.push([p[i * 3], p[i * 3 + 2]]); return l; })();
+    function anel(interno, corExterna, corInterna) {
+        const pos = [], cores = [], ind = [];
+        cantos.forEach(([x, z], i) => { pos.push(x * 1.012, 0, z * 1.012); cores.push(...corExterna(x, z, i)); });
+        cantos.forEach(([x, z], i) => { pos.push(x * interno, 0, z * interno); cores.push(...corInterna(x, z, i)); });
+        for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; ind.push(i, j, 6 + i, j, 6 + j, 6 + i, i, 6 + i, j, j, 6 + i, 6 + j); }
+        const m = new BABYLON.Mesh("anel", scene);
+        const vd = new BABYLON.VertexData(); vd.positions = pos; vd.colors = cores; vd.indices = ind; vd.applyToMesh(m);
+        m.hasVertexAlpha = true;
+        const mat = new BABYLON.StandardMaterial("anel", scene);
+        mat.disableLighting = true; mat.emissiveColor = BABYLON.Color3.White(); mat.backFaceCulling = false;
+        m.material = mat; m.setEnabled(false);
+        return m;
+    }
+    const norm = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+    // luz vem de +x, -z (a sombra cai para -x, +z)
+    const sombraDoLado = (x, z) => { const [nx, nz] = norm(x, z); return Math.max(0, -nx * 0.5 + nz * 0.35) / 0.61; };
+    const anelEscuro = anel(0.84, (x, z) => [0.02, 0.03, 0.02, 0.2 + 0.2 * sombraDoLado(x, z)], () => [0.02, 0.03, 0.02, 0]);
+    const anelClaro = anel(0.95, (x, z) => [1, 0.96, 0.82, 0.22 * Math.max(0, 1 - sombraDoLado(x, z) * 1.6)], () => [1, 0.96, 0.82, 0]);
 
     // tropas (gente adulta vestida, igual ao mapa 3D)
     const tropas = {};
@@ -111,22 +164,47 @@ async function fotografar() {
         m.setEnabled(true);
         m.position.set(dx, 0, dz); m.scaling.setAll(k); m.rotation.y = giro * Math.PI / 3;
         m.receiveShadows = true;
-        if (!/^hex_/.test(nome)) sombras.addShadowCaster(m);
+        if (!/^(hex_|fogueira)/.test(nome)) sombras.addShadowCaster(m);
         cena.push(m);
         return m;
     }
-    function porGrama() {
+    let texturaId = 0;
+    function porSolo(solo, y) {
         const g = grama.clone("grama_foto");
-        g.setEnabled(true); g.position.y = topoGrama + 0.004; g.receiveShadows = true;
+        g.setEnabled(true); g.position.y = y + 0.004; g.receiveShadows = true;
         // cada foto pega um pedaço diferente da textura
-        g.material = matG.clone("grama_m"); g.material.diffuseTexture = matG.diffuseTexture.clone();
-        g.material.diffuseTexture.uOffset = Math.random(); g.material.diffuseTexture.vOffset = Math.random();
-        cena.push(g, g.material);
+        const mat = solos[solo].clone("solo_m" + texturaId++);
+        mat.diffuseTexture = solos[solo].diffuseTexture.clone();
+        mat.diffuseTexture.uOffset = Math.random(); mat.diffuseTexture.vOffset = Math.random();
+        if (solo === "agua") { mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true; }
+        g.material = mat;
+        cena.push(g, mat);
+    }
+    function borda(y) {
+        for (const [molde, dy] of [[anelEscuro, 0.012], [anelClaro, 0.014]]) {
+            const a = molde.clone("anel_foto"); a.setEnabled(true); a.position.y = y + dy; cena.push(a);
+        }
+    }
+    function porSombra(dx, dz, raio, alfa = 1) {
+        const s2 = sombraDisco.clone("sombra_foto"); s2.setEnabled(true);
+        s2.position.set(dx - raio * 0.12, topoGrama + 0.009, dz + raio * 0.1); s2.scaling.set(raio * 1.08, 1, raio * 0.8); s2.visibility = alfa;
+        cena.push(s2);
+    }
+    function porPraca(k, giro) {
+        const d = disco1.clone("praca_foto"); d.setEnabled(true); d.position.y = topoGrama + 0.006; d.scaling.set(k, 1, k); d.rotation.y = giro; d.receiveShadows = true;
+        cena.push(d);
     }
     function montar(receita) {
         if (receita.base) por(receita.base, 0, 0, 1, receita.giroBase ?? 0);
-        if (receita.grama) porGrama();
-        for (const [n, dx, dz, k, g] of receita.pecas) por(n, dx, dz, k, g);
+        const topo = receita.base === "hex_water" ? topoAgua : topoGrama;
+        if (receita.solo) porSolo(receita.solo, topo);
+        if (receita.base) borda(topo);
+        for (const [n, dx, dz, k, g] of receita.pecas) {
+            if (n === "praca") { porPraca(k, g); continue; }
+            const rs = raioSombra(n) * k;
+            if (rs && receita.base === "hex_grass") porSombra(dx, dz, rs, /^(hill|mountain)/.test(n) ? 0.6 : 1);
+        }
+        for (const [n, dx, dz, k, g] of receita.pecas) { if (n !== "praca") por(n, dx, dz, k, g); }
     }
     function porTropa(qual, dono) {
         const t = criarTropa(scene, tropas[qual], "foto_" + qual, CORES[dono], 1);

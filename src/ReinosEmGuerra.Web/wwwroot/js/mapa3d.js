@@ -257,22 +257,35 @@ async function carregarMoldes() {
     const nevoa = BABYLON.MeshBuilder.CreateCylinder("nevoa", { diameter: RAIO * 2, height: 1.6, tessellation: 6 }, scene);
     nevoa.rotation.y = Math.PI / 6; nevoa.position.y = -0.2; nevoa.bakeCurrentTransformIntoVertices();
     const matN = new BABYLON.StandardMaterial("nevoa", scene);
-    matN.diffuseColor = new BABYLON.Color3(0.09, 0.1, 0.13); matN.specularColor = BABYLON.Color3.Black();
+    matN.diffuseColor = new BABYLON.Color3(0.13, 0.11, 0.085); matN.specularColor = BABYLON.Color3.Black();
     nevoa.material = matN; nevoa.isPickable = false; nevoa.setEnabled(false);
     moldes.set("nevoa", nevoa);
 
-    // textura de grama: um hexágono fino logo acima do topo do chão (igual às fotos do mapa 2D)
+    // chão com textura: um hexágono fino logo acima do topo da peça (igual às fotos do mapa 2D)
     const chao = moldes.get("hex_grass"); chao.refreshBoundingInfo();
     const topoGrama = chao.getBoundingInfo().boundingBox.maximumWorld.y;
-    const grama = BABYLON.MeshBuilder.CreateDisc("grama", { radius: RAIO * 0.985, tessellation: 6 }, scene);
-    grama.rotation.x = Math.PI / 2; grama.rotation.y = Math.PI / 6; grama.position.y = topoGrama + 0.004;
-    grama.bakeCurrentTransformIntoVertices();
-    const matG = new BABYLON.StandardMaterial("grama", scene);
-    matG.diffuseTexture = new BABYLON.Texture(base() + "img/textura-grama.webp", scene);
-    matG.diffuseTexture.uScale = matG.diffuseTexture.vScale = 0.55;
-    matG.specularColor = BABYLON.Color3.Black();
-    grama.material = matG; grama.isPickable = false; grama.setEnabled(false);
-    moldes.set("grama", grama);
+    const aguaMolde = moldes.get("hex_water"); aguaMolde.refreshBoundingInfo();
+    const topoAgua = aguaMolde.getBoundingInfo().boundingBox.maximumWorld.y;
+    for (const solo of ["viva", "flores", "seca", "floresta", "colina", "rocha", "agua"]) {
+        const disco = BABYLON.MeshBuilder.CreateDisc("solo_" + solo, { radius: RAIO * 0.985, tessellation: 6 }, scene);
+        disco.rotation.x = Math.PI / 2; disco.rotation.y = Math.PI / 6; disco.position.y = (solo === "agua" ? topoAgua : topoGrama) + 0.004;
+        disco.bakeCurrentTransformIntoVertices();
+        const mat = new BABYLON.StandardMaterial("solo_" + solo, scene);
+        mat.diffuseTexture = new BABYLON.Texture(base() + "img/solo-" + solo + ".webp", scene);
+        mat.diffuseTexture.uScale = mat.diffuseTexture.vScale = solo === "agua" ? 0.7 : 0.55;
+        mat.specularColor = BABYLON.Color3.Black();
+        if (solo === "agua") { mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true; }
+        disco.material = mat; disco.isPickable = false; disco.setEnabled(false);
+        moldes.set("solo_" + solo, disco);
+    }
+    // praça de terra batida das capitais
+    const praca = BABYLON.MeshBuilder.CreateDisc("praca", { radius: 0.9, tessellation: 40 }, scene);
+    praca.rotation.x = Math.PI / 2; praca.position.y = topoGrama + 0.006; praca.bakeCurrentTransformIntoVertices();
+    const matPraca = new BABYLON.StandardMaterial("praca", scene);
+    matPraca.diffuseTexture = new BABYLON.Texture(base() + "img/solo-praca.webp", scene); matPraca.diffuseTexture.hasAlpha = true;
+    matPraca.useAlphaFromDiffuseTexture = true; matPraca.specularColor = BABYLON.Color3.Black();
+    praca.material = matPraca; praca.isPickable = false; praca.setEnabled(false);
+    moldes.set("praca", praca);
 
     // tabela das praias (medida junto com as fotos do 2D)
     try { tabelaCosta = (await (await fetch(base() + "img/mapa-pecas.json")).json()).costa; } catch { tabelaCosta = null; }
@@ -328,7 +341,7 @@ function desenhar(mapa) {
         const receita = receitas[receitaDaCelula(c, mapa, porPos, casas, tabelaCosta)];
         if (!receita) continue;
         colocar(receita.base, p, receita.giroBase ?? 0);
-        if (receita.grama) colocar("grama", p, giro);
+        if (receita.solo) colocar("solo_" + receita.solo, p, giro);
         for (const [nome, dx, dz, k, g] of receita.pecas) colocar(nome, new BABYLON.Vector3(p.x + dx, p.y, p.z + dz), g, k);
         const capital = capitais.get(c.q + "," + c.r);
         if (capital?.obra) colocar("building_scaffolding", new BABYLON.Vector3(p.x, p.y, p.z + 0.02), 0, 0.6);
@@ -337,7 +350,7 @@ function desenhar(mapa) {
     for (const m of desenho) {
         m.thinInstanceBufferUpdated("matrix");
         m.thinInstanceRefreshBoundingInfo(true);
-        if (!/^(hex_|nevoa|penumbra|grama)/.test(m.name)) sombras.addShadowCaster(m, false);
+        if (!/^(hex_|nevoa|penumbra|solo_|praca|fogueira)/.test(m.name)) sombras.addShadowCaster(m, false);
         if (m.name === "nevoa") m.receiveShadows = false;
     }
 
