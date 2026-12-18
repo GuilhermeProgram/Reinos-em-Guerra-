@@ -26,6 +26,16 @@ public class VisualDosPovosTests
     }
 
     [Theory]
+    [InlineData(ImperadorId.GengisKhan, "Mongolia")]
+    [InlineData(ImperadorId.QinShiHuang, "China")]
+    public void Cada_povo_tem_o_seu_guerreiro_em_cada_era(ImperadorId reino, string povo)
+    {
+        var p = Partida.Nova(1, reino);
+        foreach (var era in Enum.GetValues<Era>())
+            Assert.Equal($"{povo}_{era}", p.VisualDe(Guerreiro(era)));
+    }
+
+    [Theory]
     [InlineData(Era.Pedra, "Batedor")]
     [InlineData(Era.Cobre, "Batedor")]
     [InlineData(Era.Bronze, "Lanceiro")]
@@ -35,17 +45,17 @@ public class VisualDosPovosTests
     [InlineData(Era.Polvora, "Mosqueteiro")]
     [InlineData(Era.Industrial, "Fuzileiro")]
     [InlineData(Era.Atomica, "Soldado")]
-    public void Povo_sem_arte_propria_usa_o_desenho_generico_da_era(Era era, string esperado)
+    public void Sem_povo_vale_o_desenho_generico_da_era(Era era, string esperado)
     {
-        var p = Partida.Nova(1, ImperadorId.GengisKhan);
+        var p = Partida.Nova(1);
         Assert.Equal(esperado, p.VisualDe(Guerreiro(era)));
     }
 
     [Fact]
-    public void Unidades_que_nao_sao_guerreiros_mantem_o_desenho()
+    public void Construtor_cientista_e_colono_tambem_sao_do_povo()
     {
         var p = Partida.Nova(1, ImperadorId.JulioCesar);
         var c = new Unidade(2, TipoDeUnidade.Colono, 0, new Hexagono(0, 0));
-        Assert.Equal("Colono", p.VisualDe(c));
+        Assert.Equal("Roma_Colono", p.VisualDe(c));
     }
 }

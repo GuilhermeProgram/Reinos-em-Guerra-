@@ -88,18 +88,22 @@ public sealed class Partida
 
     /// <summary>A tropa que o castelo treina agora (a da tecnologia do jogador, com a exclusiva do reino se houver).</summary>
     /// <summary>
-    /// O desenho da unidade na tela. Cada povo com arte própria tem um guerreiro por era
-    /// (hoje Roma: "Roma_Pedra", "Roma_Antiga"...); os demais usam o desenho genérico da era.
+    /// O desenho da unidade na tela. Cada povo tem o seu rosto, pele e cabelo, e um guerreiro por era
+    /// ("Roma_Pedra", "Mongolia_Ferro"...); construtor, cientista e colono também são do povo ("China_Colono").
+    /// No menu (sem povo) vale o desenho genérico.
     /// </summary>
     public string VisualDe(Unidade u)
     {
-        if (u.Tipo != TipoDeUnidade.Guerreiro || u.Tropa is null) return u.Visual;
-        return _reino is { } r && PovosComArte.TryGetValue(r, out var prefixo)
-            ? $"{prefixo}_{u.Tropa.Era}"
-            : u.Visual;
+        if (_reino is not { } r || !Povos.TryGetValue(r, out var povo)) return u.Visual;
+        return u.Tipo == TipoDeUnidade.Guerreiro && u.Tropa is not null ? $"{povo}_{u.Tropa.Era}" : $"{povo}_{u.Tipo}";
     }
 
-    private static readonly Dictionary<ImperadorId, string> PovosComArte = new() { [ImperadorId.JulioCesar] = "Roma" };
+    private static readonly Dictionary<ImperadorId, string> Povos = new()
+    {
+        [ImperadorId.JulioCesar] = "Roma",
+        [ImperadorId.GengisKhan] = "Mongolia",
+        [ImperadorId.QinShiHuang] = "China",
+    };
 
     public Tropa TropaAtual => LinhaDoGuerreiro.Para(Tecnologia, _reino);
 

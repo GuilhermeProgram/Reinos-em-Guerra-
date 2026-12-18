@@ -857,77 +857,293 @@
    960,
    7056
   ],
-  "batedor_1": [
+  "roma_construtor_0": [
    1200,
    7056
+  ],
+  "roma_cientista_0": [
+   1440,
+   7056
+  ],
+  "roma_colono_0": [
+   1680,
+   7056
+  ],
+  "mongolia_pedra_0": [
+   0,
+   7448
+  ],
+  "mongolia_cobre_0": [
+   240,
+   7448
+  ],
+  "mongolia_bronze_0": [
+   480,
+   7448
+  ],
+  "mongolia_ferro_0": [
+   720,
+   7448
+  ],
+  "mongolia_ouro_0": [
+   960,
+   7448
+  ],
+  "mongolia_aco_0": [
+   1200,
+   7448
+  ],
+  "mongolia_polvora_0": [
+   1440,
+   7448
+  ],
+  "mongolia_industrial_0": [
+   1680,
+   7448
+  ],
+  "mongolia_atomica_0": [
+   0,
+   7840
+  ],
+  "mongolia_construtor_0": [
+   240,
+   7840
+  ],
+  "mongolia_cientista_0": [
+   480,
+   7840
+  ],
+  "mongolia_colono_0": [
+   720,
+   7840
+  ],
+  "china_pedra_0": [
+   960,
+   7840
+  ],
+  "china_cobre_0": [
+   1200,
+   7840
+  ],
+  "china_bronze_0": [
+   1440,
+   7840
+  ],
+  "china_ferro_0": [
+   1680,
+   7840
+  ],
+  "china_ouro_0": [
+   0,
+   8232
+  ],
+  "china_aco_0": [
+   240,
+   8232
+  ],
+  "china_polvora_0": [
+   480,
+   8232
+  ],
+  "china_industrial_0": [
+   720,
+   8232
+  ],
+  "china_atomica_0": [
+   960,
+   8232
+  ],
+  "china_construtor_0": [
+   1200,
+   8232
+  ],
+  "china_cientista_0": [
+   1440,
+   8232
+  ],
+  "china_colono_0": [
+   1680,
+   8232
+  ],
+  "batedor_1": [
+   0,
+   8624
   ],
   "guerreiro_1": [
-   1440,
-   7056
+   240,
+   8624
   ],
   "lanceiro_1": [
-   1680,
-   7056
+   480,
+   8624
   ],
   "roma_pedra_1": [
-   0,
-   7448
+   720,
+   8624
   ],
   "roma_ferro_1": [
-   240,
-   7448
+   960,
+   8624
   ],
   "roma_aco_1": [
-   480,
-   7448
+   1200,
+   8624
   ],
   "roma_polvora_1": [
-   720,
-   7448
+   1440,
+   8624
   ],
   "roma_cobre_1": [
-   960,
-   7448
+   1680,
+   8624
   ],
   "roma_bronze_1": [
-   1200,
-   7448
+   0,
+   9016
   ],
   "roma_ouro_1": [
-   1440,
-   7448
+   240,
+   9016
   ],
   "roma_industrial_1": [
-   1680,
-   7448
+   480,
+   9016
   ],
   "roma_atomica_1": [
-   0,
-   7840
+   720,
+   9016
   ],
   "construtor_1": [
-   240,
-   7840
+   960,
+   9016
   ],
   "mosqueteiro_1": [
-   480,
-   7840
+   1200,
+   9016
   ],
   "fuzileiro_1": [
-   720,
-   7840
+   1440,
+   9016
   ],
   "soldado_1": [
-   960,
-   7840
+   1680,
+   9016
   ],
   "cientista_1": [
-   1200,
-   7840
+   0,
+   9408
   ],
   "colono_1": [
+   240,
+   9408
+  ],
+  "roma_construtor_1": [
+   480,
+   9408
+  ],
+  "roma_cientista_1": [
+   720,
+   9408
+  ],
+  "roma_colono_1": [
+   960,
+   9408
+  ],
+  "mongolia_pedra_1": [
+   1200,
+   9408
+  ],
+  "mongolia_cobre_1": [
    1440,
-   7840
+   9408
+  ],
+  "mongolia_bronze_1": [
+   1680,
+   9408
+  ],
+  "mongolia_ferro_1": [
+   0,
+   9800
+  ],
+  "mongolia_ouro_1": [
+   240,
+   9800
+  ],
+  "mongolia_aco_1": [
+   480,
+   9800
+  ],
+  "mongolia_polvora_1": [
+   720,
+   9800
+  ],
+  "mongolia_industrial_1": [
+   960,
+   9800
+  ],
+  "mongolia_atomica_1": [
+   1200,
+   9800
+  ],
+  "mongolia_construtor_1": [
+   1440,
+   9800
+  ],
+  "mongolia_cientista_1": [
+   1680,
+   9800
+  ],
+  "mongolia_colono_1": [
+   0,
+   10192
+  ],
+  "china_pedra_1": [
+   240,
+   10192
+  ],
+  "china_cobre_1": [
+   480,
+   10192
+  ],
+  "china_bronze_1": [
+   720,
+   10192
+  ],
+  "china_ferro_1": [
+   960,
+   10192
+  ],
+  "china_ouro_1": [
+   1200,
+   10192
+  ],
+  "china_aco_1": [
+   1440,
+   10192
+  ],
+  "china_polvora_1": [
+   1680,
+   10192
+  ],
+  "china_industrial_1": [
+   0,
+   10584
+  ],
+  "china_atomica_1": [
+   240,
+   10584
+  ],
+  "china_construtor_1": [
+   480,
+   10584
+  ],
+  "china_cientista_1": [
+   720,
+   10584
+  ],
+  "china_colono_1": [
+   960,
+   10584
   ]
  }
 }

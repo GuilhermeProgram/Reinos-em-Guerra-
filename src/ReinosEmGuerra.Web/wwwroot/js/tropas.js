@@ -170,6 +170,50 @@ TIPOS.Roma_Bronze = { ...TIPOS.Lanceiro, tinta: { ...TIPOS.Lanceiro.tinta, "roup
 TIPOS.Roma_Industrial = { ...TIPOS.Fuzileiro, tinta: { ...TIPOS.Fuzileiro.tinta, "roupa:LightBrown": "#6a7258", "roupa:LightBlue": "#6a7258" } };
 TIPOS.Roma_Atomica = { ...TIPOS.Soldado, tinta: { ...TIPOS.Soldado.tinta, "roupa:Swat": "#6a6a50" } };
 
+// ---- Povos: rosto, pele e cabelo de cada região; papéis: postura e corpo de cada função na sociedade ----
+// O rosto de cada povo é preservado em todas as eras e em todos os papéis (guerreiro, construtor, cientista, colono).
+export const POVOS = {
+    // Mediterrâneo: pele azeitonada, cabelo castanho-escuro e encaracolado
+    Roma: { pele: ["#d4a275", "#c48f63", "#b98259"], cabelo: ["#2a1b12", "#3a2618", "#1d130d"] },
+    // Estepe: pele morena curtida pelo vento e pelo sol, cabelo preto e liso
+    Mongolia: { pele: ["#c28b62", "#b57d56", "#a96f4b"], cabelo: ["#120e0c", "#1a1310", "#0e0b0a"] },
+    // Leste da Ásia: pele clara e quente, cabelo preto e liso
+    China: { pele: ["#e3bd92", "#d8b085", "#ecc9a0"], cabelo: ["#0e0c0b", "#14110f", "#0b0909"] },
+};
+
+const ERAS_DO_JOGO = ["Pedra", "Cobre", "Bronze", "Ferro", "Ouro", "Aco", "Polvora", "Industrial", "Atomica"];
+const GENERICO_DA_ERA = ["Batedor", "Batedor", "Lanceiro", "Lanceiro", "Guerreiro", "Guerreiro", "Mosqueteiro", "Fuzileiro", "Soldado"];
+for (const povo of Object.keys(POVOS)) {
+    if (povo !== "Roma") ERAS_DO_JOGO.forEach((e, k) => { TIPOS[`${povo}_${e}`] = { ...TIPOS[GENERICO_DA_ERA[k]] }; });
+    for (const papel of ["Construtor", "Cientista", "Colono"]) TIPOS[`${povo}_${papel}`] = { ...TIPOS[papel] };
+    for (const k of Object.keys(TIPOS)) if (k.startsWith(povo + "_")) TIPOS[k].povo = povo;
+}
+
+/**
+ * Corpo e postura de cada papel. curva = quanto o tronco se inclina para a frente (radianos; negativo = peito aberto),
+ * cabeca = quanto a cabeça se inclina a mais; largura/altura/prof = proporção do corpo.
+ *  guerreiro: ereto, ombros largos, peito aberto
+ *  batedor (Pedra e Cobre): magro, meio agachado, alerta
+ *  construtor: ombros e costas largos, curvado de tanto carregar peso
+ *  cientista: alto e magro, cabeça baixa de tanto ler e observar
+ *  colono: robusto, curvado sob a carga da viagem
+ */
+export const PAPEIS = {
+    guerreiro: { curva: -0.07, cabeca: -0.05, largura: 1.07, altura: 1.04, prof: 1.05 },
+    batedor: { curva: 0.16, cabeca: -0.06, largura: 0.96, altura: 0.99, prof: 0.96 },
+    construtor: { curva: 0.40, cabeca: 0.06, largura: 1.1, altura: 0.96, prof: 1.12 },
+    cientista: { curva: 0.22, cabeca: 0.2, largura: 0.92, altura: 1.05, prof: 0.9 },
+    colono: { curva: 0.32, cabeca: 0.1, largura: 1.03, altura: 0.97, prof: 1.06 },
+};
+
+function papelDe(tipo) {
+    if (/Construtor$/.test(tipo)) return "construtor";
+    if (/Cientista$/.test(tipo)) return "cientista";
+    if (/Colono$/.test(tipo)) return "colono";
+    if (tipo === "Batedor" || /_(Pedra|Cobre)$/.test(tipo)) return "batedor";
+    return "guerreiro";
+}
+
 // ossos da biblioteca de animações -> ossos dos nossos corpos
 const OSSOS = new Map(Object.entries({
     "DEF-hips": "Hips", "DEF-spine.001": "Abdomen", "DEF-spine.002": "Torso", "DEF-spine.003": "Chest",
@@ -1046,7 +1090,7 @@ export async function montarMolde(scene, pasta, tipo) {
     corpo.metadata = {
         tipo, escala: ALTURA / Math.max(0.01, max.y - min.y), quantos: t.quantos, poses: t.poses,
         tinta: t.tinta, emissivo: t.emissivo, cabecas: [...new Set(cabecas.map(c => c.name.replace(/_primitive\d+$/, "")))],
-        semElmo: t.elmo?.semElmo ?? [],
+        semElmo: t.elmo?.semElmo ?? [], povo: t.povo ?? null, papel: papelDe(tipo),
     };
     return corpo;
 }
@@ -1063,12 +1107,46 @@ function corDe(valor, corReino) {
     return BABYLON.Color3.FromHexString(valor);
 }
 
+// Postura: depois que a animação toca, o tronco e a cabeça ganham uma inclinação a mais, conforme o papel.
+// A cada quadro o osso volta ao valor da animação antes de receber a inclinação, então ela nunca se acumula.
+const OSSOS_DA_CURVA = [["Abdomen", 0.3], ["Torso", 0.3], ["Chest", 0.25], ["Neck", 0.15]];
+const posturas = new WeakMap();   // scene -> lista de { nos: [{ no, base, extra }] }
+
+function curvarPessoa(scene, inst, corpoPapel, no) {
+    const todos = inst.rootNodes.flatMap(r => [r, ...r.getChildTransformNodes(false)]);
+    const achar = n => todos.find(t => t.name.endsWith("_" + n) || t.name === n);
+    const nos = [];
+    for (const [osso, fracao] of OSSOS_DA_CURVA) {
+        const n = achar(osso);
+        if (n) nos.push({ no: n, base: null, extra: BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X, corpoPapel.curva * fracao) });
+    }
+    const cab = achar("Head");
+    if (cab) nos.push({ no: cab, base: null, extra: BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X, corpoPapel.cabeca) });
+    for (const e of nos) { if (!e.no.rotationQuaternion) e.no.rotationQuaternion = BABYLON.Quaternion.FromEulerVector(e.no.rotation); e.base = e.no.rotationQuaternion.clone(); }
+    let lista = posturas.get(scene);
+    if (!lista) {
+        lista = [];
+        posturas.set(scene, lista);
+        scene.onBeforeAnimationsObservable.add(() => { for (const p of lista) for (const e of p.nos) e.no.rotationQuaternion.copyFrom(e.base); });
+        scene.onAfterAnimationsObservable.add(() => {
+            for (const p of lista) for (const e of p.nos) {
+                e.base.copyFrom(e.no.rotationQuaternion);
+                e.base.multiplyToRef(e.extra, e.no.rotationQuaternion);
+            }
+        });
+    }
+    const entrada = { nos };
+    lista.push(entrada);
+    no.onDisposeObservable.add(() => { const k = lista.indexOf(entrada); if (k >= 0) lista.splice(k, 1); });
+}
+
 /**
  * Cria uma tropa (1 ou mais pessoas) a partir do molde, pintada com a cor do reino.
  * Cada pessoa tem um rosto e um tom de pele um pouco diferentes.
  */
 export function criarTropa(scene, molde, nome, corHex, semente = 1) {
-    const { escala, quantos, poses, tinta, cabecas, semElmo } = molde.metadata;
+    const { escala, quantos, poses, tinta, cabecas, semElmo, povo, papel } = molde.metadata;
+    const corpoPapel = PAPEIS[papel] ?? PAPEIS.guerreiro, dadosPovo = povo ? POVOS[povo] : null;
     const raiz = new BABYLON.TransformNode(nome, scene);
     const corReino = BABYLON.Color3.FromHexString(corHex);
     const pessoas = [], insts = [];
@@ -1079,7 +1157,13 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
         no.parent = raiz;
         no.position = V(x, 0, z);
         no.rotation.y = (i - 1) * 0.12; // nem todos olham exatamente para o mesmo lado
-        for (const r of inst.rootNodes) { r.parent = no; r.scaling.scaleInPlace(escala); }
+        // cada pessoa tem uma altura e uma largura um pouco diferentes, em volta da proporção do papel
+        const variacao = 1 + (((i * 5 + semente * 3) % 7) - 3) * 0.012;
+        for (const r of inst.rootNodes) {
+            r.parent = no;
+            r.scaling = V(r.scaling.x * escala * corpoPapel.largura * variacao, r.scaling.y * escala * corpoPapel.altura * variacao, r.scaling.z * escala * corpoPapel.prof * variacao);
+        }
+        curvarPessoa(scene, inst, corpoPapel, no);
         const cabeca = cabecas.length ? cabecas[(i + semente) % cabecas.length] : null;
         const pele = 0.8 + ((i * 7 + semente * 3) % 5) * 0.08;
         for (const m of no.getChildMeshes()) {
@@ -1096,7 +1180,17 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
             const nomeMat = mat.name.replace(/^.*?_\d+_/, "").replace(/^.*?(roupa:|escudo:|espada:|taco:|martelo:|elmo:|proc:|escudo-redondo:|escudo-heater:|gladio:|lanca:)/, "$1");
             if (tinta[nomeMat]) mat.albedoColor = corDe(tinta[nomeMat], corReino).toLinearSpace();
             if (molde.metadata.emissivo?.[nomeMat]) mat.emissiveColor = BABYLON.Color3.FromHexString(molde.metadata.emissivo[nomeMat]).toLinearSpace();
-            if (/Skin/.test(nomeMat) && !mat._peleFeita) { mat.albedoColor = mat.albedoColor.scale(pele); mat._peleFeita = true; }
+            if (/Skin/.test(nomeMat) && !mat._peleFeita) {
+                if (dadosPovo) {
+                    const c = BABYLON.Color3.FromHexString(dadosPovo.pele[(i + semente) % dadosPovo.pele.length]).toLinearSpace();
+                    mat.albedoColor = /Darker/.test(nomeMat) ? c.scale(0.8) : c;
+                } else mat.albedoColor = mat.albedoColor.scale(pele);
+                mat._peleFeita = true;
+            }
+            if (dadosPovo && /(^|:)(Hair|Eyebrows)$/.test(nomeMat) && !mat._cabeloFeito) {
+                mat.albedoColor = BABYLON.Color3.FromHexString(dadosPovo.cabelo[(i + semente) % dadosPovo.cabelo.length]).toLinearSpace();
+                mat._cabeloFeito = true;
+            }
         }
         const anims = {};
         for (const g of inst.animationGroups) anims[g.name.replace(/^.*_\d+_/, "")] = g;
