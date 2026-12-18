@@ -793,37 +793,101 @@
    960,
    6272
   ],
-  "construtor_0": [
+  "lanceiro_0": [
    1200,
    6272
   ],
-  "cientista_0": [
+  "roma_pedra_0": [
    1440,
    6272
   ],
-  "colono_0": [
+  "roma_antiga_0": [
    1680,
    6272
   ],
-  "batedor_1": [
+  "roma_medieval_0": [
    0,
    6664
   ],
-  "guerreiro_1": [
+  "roma_polvora_0": [
    240,
    6664
   ],
-  "construtor_1": [
+  "roma_futuro_0": [
    480,
    6664
   ],
-  "cientista_1": [
+  "construtor_0": [
    720,
    6664
   ],
-  "colono_1": [
+  "mosqueteiro_0": [
    960,
    6664
+  ],
+  "fuzileiro_0": [
+   1200,
+   6664
+  ],
+  "cientista_0": [
+   1440,
+   6664
+  ],
+  "colono_0": [
+   1680,
+   6664
+  ],
+  "batedor_1": [
+   0,
+   7056
+  ],
+  "guerreiro_1": [
+   240,
+   7056
+  ],
+  "lanceiro_1": [
+   480,
+   7056
+  ],
+  "roma_pedra_1": [
+   720,
+   7056
+  ],
+  "roma_antiga_1": [
+   960,
+   7056
+  ],
+  "roma_medieval_1": [
+   1200,
+   7056
+  ],
+  "roma_polvora_1": [
+   1440,
+   7056
+  ],
+  "roma_futuro_1": [
+   1680,
+   7056
+  ],
+  "construtor_1": [
+   0,
+   7448
+  ],
+  "mosqueteiro_1": [
+   240,
+   7448
+  ],
+  "fuzileiro_1": [
+   480,
+   7448
+  ],
+  "cientista_1": [
+   720,
+   7448
+  ],
+  "colono_1": [
+   960,
+   7448
   ]
  }
 }

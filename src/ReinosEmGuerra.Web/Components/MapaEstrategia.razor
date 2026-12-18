@@ -609,7 +609,7 @@
                 obra = r.Id == 0 && partida?.ObraAtual is not null,
                 casasManuais = r.Id == 0 && partida is not null,   // no nosso reino, casa é com o construtor
             }),
-            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono, tipo = u.Tipo.ToString(), visual = u.Visual, era = (int)(u.Tropa?.Era ?? 0), ocupada = u.Ocupada }),
+            unidades = (partida?.Unidades ?? []).Select(u => new { id = u.Id, q = u.Posicao.Q, r = u.Posicao.R, dono = u.Dono, tipo = u.Tipo.ToString(), visual = partida!.VisualDe(u), era = (int)(u.Tropa?.Era ?? 0), ocupada = u.Ocupada }),
         };
     }
 

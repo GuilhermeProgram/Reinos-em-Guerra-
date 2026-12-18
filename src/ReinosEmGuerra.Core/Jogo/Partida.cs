@@ -58,6 +58,20 @@ public sealed class Partida
     public Era Tecnologia { get; private set; } = Era.Pedra;
 
     /// <summary>A tropa que o castelo treina agora (a da tecnologia do jogador, com a exclusiva do reino se houver).</summary>
+    /// <summary>
+    /// O desenho da unidade na tela. Cada povo com arte própria tem um guerreiro por era
+    /// (hoje Roma: "Roma_Pedra", "Roma_Antiga"...); os demais usam o desenho genérico da era.
+    /// </summary>
+    public string VisualDe(Unidade u)
+    {
+        if (u.Tipo != TipoDeUnidade.Guerreiro || u.Tropa is null) return u.Visual;
+        return _reino is { } r && PovosComArte.TryGetValue(r, out var prefixo)
+            ? $"{prefixo}_{u.Tropa.Era}"
+            : u.Visual;
+    }
+
+    private static readonly Dictionary<ImperadorId, string> PovosComArte = new() { [ImperadorId.JulioCesar] = "Roma" };
+
     public Tropa TropaAtual => LinhaDoGuerreiro.Para(Tecnologia, _reino);
 
     /// <summary>A tecnologia que o cientista está descobrindo agora (nula = nenhuma pesquisa em andamento).</summary>

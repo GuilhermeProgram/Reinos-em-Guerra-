@@ -42,11 +42,88 @@ export const TIPOS = {
         elmo: { folga: 1.03, testa: 0.04, bochecha: 0.22, nuca: 0.2, semElmo: [] },
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
+    // Idade Antiga: a mesma gente de roupa leve do batedor, mas agora de túnica, couraça e grevas de bronze, elmo com crista, lança e escudo redondo
+    Lanceiro: {
+        roupa: "roupa-pedra.glb", cabecas: ["Beach_Head", "cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "#d6c9a3", "roupa:White": "#e6dcc0", "roupa:Red_Dark": "reino", "escudo-redondo:LightWood": "reino", "escudo-redondo:DarkWood": "reino-escuro",
+                 "escudo-redondo:Steel": "#9a6f2e", "escudo-redondo:LightSteel": "#b58a3c", "escudo-redondo:White": "#e2d6b8", "proc:crista": "reino" },
+        maos: { R: { arq: "lanca.glb", tam: 2.25, pega: 0.0, frente: 0.2, cima: 0.97, guarda: GUARDA_ARMA },
+                L: { arq: "escudo-redondo.glb", tam: 0.66, escudo: true, guarda: GUARDA_ESCUDO } },
+        elmo: { estilo: "bronze", folga: 1.04, testa: 0.04, bochecha: 0.2, nuca: 0.18, semElmo: [] },
+        extras: [["couraca", { estilo: "musculo" }], "grevas"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // ---- Roma (Júlio César): disciplina, elmo com crista, escudo grande e arma padronizada ----
+    // Pedra: pastor-caçador latino, pele de animal no ombro, machado de pedra polida
+    Roma_Pedra: {
+        roupa: "roupa-pedra.glb", cabecas: ["Beach_Head", "cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "#8a7351", "roupa:White": "#5a4430", "roupa:Red_Dark": "#4a3524" },
+        maos: { R: { proc: "machado_pedra", tam: 0.85, pega: 0.3, frente: 0.3, cima: 0.95, guarda: GUARDA_ARMA } },
+        extras: ["peles"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Antiga: legionário, túnica vermelha, lorica segmentata, elmo galea com crista, gládio e escudo retangular
+    Roma_Antiga: {
+        roupa: "roupa-pedra.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "reino", "roupa:White": "#e2d6b8", "roupa:Red_Dark": "reino", "proc:escudo": "reino", "proc:crista": "reino", "gladio:Red": "#5c4528", "gladio:Gold": "#b58d3e", "gladio:Grey": "#b9bdc2" },
+        maos: { R: { arq: "gladio.glb", tam: 0.78, pega: -0.36, frente: 0.5, cima: 0.85, guarda: GUARDA_ARMA },
+                L: { proc: "scutum", tam: 0.8, escudo: true, guarda: GUARDA_ESCUDO } },
+        elmo: { estilo: "bronze", folga: 1.04, testa: 0.04, bochecha: 0.2, nuca: 0.18, semElmo: [] },
+        extras: ["segmentata"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Medieval: soldado bizantino (romano do Oriente): cota de escamas, capa e túnica longa na cor do reino, espada e escudo
+    Roma_Medieval: {
+        roupa: "roupa-armadura.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:Blue": "reino", "escudo-heater:LightWood": "reino", "escudo-heater:DarkWood": "reino-escuro", "proc:capa": "reino", "proc:tunica": "reino" },
+        maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4, frente: 0.45, cima: 0.9, guarda: GUARDA_ARMA },
+                L: { arq: "escudo-heater.glb", tam: 0.78, escudo: true, guarda: GUARDA_ESCUDO } },
+        elmo: { folga: 1.03, testa: 0.04, bochecha: 0.22, nuca: 0.2, semElmo: [] },
+        extras: ["tunica_longa", "capa"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Pólvora: arcabuzeiro italiano do século XVI: morrião, peitoral, gibão e calções bufantes na cor do reino
+    Roma_Polvora: {
+        roupa: "roupa-casaca.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "reino", "roupa:LightBlue": "#d6cdb8", "roupa:White": "#1d1a18", "roupa:Red_Dark": "#1d1a18", "proc:calcao": "reino", "proc:pluma": "reino" },
+        maos: { R: { proc: "mosquete", tam: 1.4, pega: 0.3, frente: 0.15, cima: 0.98, guarda: GUARDA_ARMA } },
+        elmo: { estilo: "morriao", folga: 1.05, testa: 0.03, bochecha: 0, nuca: 0, semElmo: [] },
+        extras: ["calcoes", ["couraca", { estilo: "aco" }]],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Futuro: legião de plasma: armadura tática, crista de luz e fuzil
+    Roma_Futuro: {
+        roupa: "roupa-swat.glb", cabecas: ["Swat_Head"], quantos: 3,
+        tinta: { "roupa:Swat": "reino-escuro", "proc:pluma": "reino", "proc:ombreira": "reino" },
+        emissivo: { "roupa:Visor": "#35e6ff" },
+        maos: { R: { proc: "fuzil", tam: 1.05, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
+        elmo: { estilo: "cristaluz", folga: 1.0, testa: 0.0, bochecha: 0, nuca: 0, semElmo: [] },
+        extras: ["ombreiras"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
     Construtor: {
         roupa: "campones.glb", cabecas: [], quantos: 1,
         tinta: { "roupa:LightBlue": "reino" },
         maos: { R: { arq: "martelo.glb", tam: 0.5, pega: -0.6, frente: 0.9, cima: -0.35 } },
         poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Fixing_Kneeling" },
+    },
+    // Idade da Pólvora: casaca da cor do reino, calça clara, cinturões cruzados, tricórnio e mosquete
+    Mosqueteiro: {
+        roupa: "roupa-casaca.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "reino", "roupa:LightBlue": "#d6cdb8", "roupa:White": "#1d1a18", "roupa:Red_Dark": "#1d1a18", "proc:casaca": "reino", "proc:cockade": "reino", "proc:ombreira": "reino" },
+        maos: { R: { proc: "mosquete", tam: 1.5, pega: 0.3, frente: 0.15, cima: 0.98, guarda: GUARDA_ARMA } },
+        elmo: { estilo: "tricornio", folga: 1.05, testa: 0.03, bochecha: 0, nuca: 0, semElmo: [] },
+        extras: ["casaca", "cinturoes"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Futuro: armadura tática escura com as placas na cor do reino, viseira acesa e fuzil de plasma
+    Fuzileiro: {
+        roupa: "roupa-swat.glb", cabecas: ["Swat_Head"], quantos: 3,
+        tinta: { "roupa:Swat": "reino-escuro" },
+        emissivo: { "roupa:Visor": "#35e6ff" },
+        maos: { R: { proc: "fuzil", tam: 1.05, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
+        extras: ["ombreiras"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     // o cientista usa o corpo do camponês, de jaleco claro (a cor do reino fica só no lenço), e estuda em vez de martelar
     Cientista: {
@@ -165,10 +242,11 @@ function apontar(osso, ponta, alvo) {
 function elmoAberto(scene, corpo, nome, g) {
     const suporte = new BABYLON.TransformNode(nome, scene);
     const ferro = new BABYLON.PBRMaterial(nome + ":ferro", scene);
-    ferro.albedoColor = new BABYLON.Color3(0.34, 0.35, 0.36); ferro.metallic = 0.75; ferro.roughness = 0.58;
+    const antigo = g.estilo === "bronze";   // Idade Antiga: elmo todo de bronze, com crista de crina da cor do reino
+    ferro.albedoColor = antigo ? new BABYLON.Color3(0.5, 0.33, 0.13) : new BABYLON.Color3(0.34, 0.35, 0.36); ferro.metallic = antigo ? 0.85 : 0.75; ferro.roughness = antigo ? 0.45 : 0.58;
     ferro.backFaceCulling = false; ferro.twoSidedLighting = true;
     const bronze = new BABYLON.PBRMaterial(nome + ":bronze", scene);
-    bronze.albedoColor = new BABYLON.Color3(0.42, 0.31, 0.17); bronze.metallic = 0.8; bronze.roughness = 0.5;
+    bronze.albedoColor = antigo ? new BABYLON.Color3(0.62, 0.45, 0.2) : new BABYLON.Color3(0.42, 0.31, 0.17); bronze.metallic = 0.8; bronze.roughness = 0.5;
     const dupla = BABYLON.Mesh.DOUBLESIDE;
     const partes = [];
     const parte = (m, mat, pai = suporte) => { m.material = mat; m.parent = pai; m.isPickable = false; partes.push(m); return m; };
@@ -199,6 +277,23 @@ function elmoAberto(scene, corpo, nome, g) {
         arco.push(V(...ponto(a < Math.PI / 2 ? 0 : Math.PI, a < Math.PI / 2 ? a : Math.PI - a, 1.01)));
     }
     parte(BABYLON.MeshBuilder.CreateTube(nome + "_crista", { path: arco, radius: e * 0.5, tessellation: 6, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
+    if (antigo) {
+        // penacho de crina: uma faixa em pé sobre a crista, mais alta no meio e franjada na ponta
+        const base = [], topo = [];
+        for (let i = 0; i <= 14; i++) {
+            const a = 0.1 + (Math.PI - 0.2) * i / 14;
+            const q = ponto(a < Math.PI / 2 ? 0 : Math.PI, a < Math.PI / 2 ? a : Math.PI - a, 1.01);
+            base.push(V(q[0], q[1], q[2]));
+            const alto = altura * (0.12 + 0.5 * Math.pow(Math.sin(Math.PI * i / 14), 0.8)) + (i > 10 ? altura * 0.06 * ((i % 2) ? 1 : -1) : 0);
+            topo.push(V(q[0], q[1] + alto, q[2] + (a > Math.PI / 2 ? -alto * 0.18 : alto * 0.06)));
+        }
+        const crina = BABYLON.MeshBuilder.CreateRibbon(nome + "_crina", { pathArray: [base, topo], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        const mCrina = new BABYLON.PBRMaterial(nome + "proc:crista", scene);
+        mCrina.name = "proc:crista"; mCrina.albedoColor = new BABYLON.Color3(0.5, 0.05, 0.04); mCrina.metallic = 0; mCrina.roughness = 0.95;
+        mCrina.backFaceCulling = false; mCrina.twoSidedLighting = true;
+        parte(crina, mCrina);
+        corpo.materials.push(mCrina);
+    }
     // nasal: tira fina que acompanha o contorno do nariz (caminho medido no rosto)
     parte(BABYLON.MeshBuilder.CreateTube(nome + "_nasal", { path: g.nasal, radius: e * 0.6, tessellation: 5, cap: BABYLON.Mesh.CAP_ALL }, scene), bronze);
     // bochecheiras: uma placa de cada lado, na altura das orelhas
@@ -224,6 +319,418 @@ function elmoAberto(scene, corpo, nome, g) {
     for (const m of partes) corpo.meshes.push(m);
     corpo.transformNodes.push(suporte);
     corpo.materials.push(ferro, bronze);
+    return suporte;
+}
+
+// ---------- peças feitas por código: armas, armaduras e chapéus de cada povo e era ----------
+
+function pbr(scene, nome, cor, { metal = 0, rug = 0.9, emissivo = null, dupla = false } = {}) {
+    const m = new BABYLON.PBRMaterial("proc:" + nome, scene);
+    m.albedoColor = BABYLON.Color3.FromHexString(cor).toLinearSpace(); m.metallic = metal; m.roughness = rug;
+    if (emissivo) m.emissiveColor = BABYLON.Color3.FromHexString(emissivo).toLinearSpace();
+    if (dupla) { m.backFaceCulling = false; m.twoSidedLighting = true; }
+    return m;
+}
+
+/** Arma ou escudo feito por código. Eixo y = comprimento, a origem do suporte é a pega; escudos olham para +z. */
+function itemProc(scene, tipo, nome, corpo) {
+    const suporte = new BABYLON.TransformNode(nome, scene);
+    const raiz = new BABYLON.TransformNode(nome + "_raiz", scene);
+    raiz.parent = suporte;
+    const partes = [];
+    const caixa = (n, mat, w, h, d, x, y, z, giro = 0) => {
+        const m = BABYLON.MeshBuilder.CreateBox(nome + n, { width: w, height: h, depth: d }, scene);
+        m.material = mat; m.parent = raiz; m.position = V(x, y, z); m.rotation.z = giro; partes.push(m); return m;
+    };
+    const cil = (n, mat, d, h, x, y, z, dTopo = d, seg = 10) => {
+        const m = BABYLON.MeshBuilder.CreateCylinder(nome + n, { diameterBottom: d, diameterTop: dTopo, height: h, tessellation: seg }, scene);
+        m.material = mat; m.parent = raiz; m.position = V(x, y, z); partes.push(m); return m;
+    };
+    if (tipo === "mosquete") {
+        const madeira = pbr(scene, "madeira", "#6b4423", { rug: 0.75 }), ferro = pbr(scene, "ferro", "#4a4d51", { metal: 0.5, rug: 0.45 }), latao = pbr(scene, "latao", "#b58d3e", { metal: 0.5, rug: 0.4 });
+        caixa("_coronha", madeira, 0.07, 0.2, 0.11, 0, 0.1, 0, 0);
+        caixa("_pescoco", madeira, 0.045, 0.2, 0.06, 0, 0.29, 0);
+        caixa("_fuste", madeira, 0.04, 0.5, 0.045, 0, 0.64, 0);
+        cil("_cano", ferro, 0.028, 0.78, 0, 0.66, 0.0, 0.028, 8);
+        for (const y of [0.45, 0.66, 0.86]) cil("_anel" + y, latao, 0.045, 0.025, 0, y, 0, 0.045, 8);
+        caixa("_fecho", ferro, 0.075, 0.07, 0.03, 0.025, 0.31, 0);
+        caixa("_cao", ferro, 0.02, 0.05, 0.02, 0.0, 0.37, 0, 0.5);
+        cil("_vareta", ferro, 0.012, 0.6, 0, 0.62, -0.04, 0.012, 5);
+    } else if (tipo === "fuzil") {
+        const casco = pbr(scene, "casco", "#2a2f36", { metal: 0.4, rug: 0.45 }), placa = pbr(scene, "placa", "#8b939c", { metal: 0.5, rug: 0.4 }), luz = pbr(scene, "plasma", "#30e0ff", { rug: 0.3, emissivo: "#30e0ff" });
+        caixa("_coronha", casco, 0.065, 0.24, 0.12, 0, 0.12, 0);
+        caixa("_corpo", casco, 0.085, 0.4, 0.13, 0, 0.42, 0);
+        caixa("_empunhadura", casco, 0.05, 0.16, 0.06, 0, 0.3, -0.1, 0.0);
+        caixa("_trilho", placa, 0.045, 0.34, 0.03, 0, 0.45, 0.085);
+        caixa("_celula", luz, 0.05, 0.22, 0.035, 0, 0.42, -0.085);
+        cil("_cano", casco, 0.05, 0.3, 0, 0.82, 0, 0.034, 8);
+        cil("_boca", luz, 0.04, 0.06, 0, 0.99, 0, 0.04, 8);
+        for (const y of [0.7, 0.88]) cil("_aro" + y, placa, 0.062, 0.03, 0, y, 0, 0.062, 8);
+    } else if (tipo === "machado_pedra") {
+        const cabo = pbr(scene, "cabo", "#5b3d22", { rug: 0.85 }), pedra = pbr(scene, "pedra", "#6f6c66", { rug: 0.95 }), corda = pbr(scene, "corda", "#b79b6a", { rug: 0.95 });
+        cil("_cabo", cabo, 0.035, 0.95, 0, 0.45, 0, 0.03, 6);
+        // cabeça: pedra polida em cunha, presa de lado ao cabo com tiras de couro cru
+        const lamina = BABYLON.MeshBuilder.CreateCylinder(nome + "_lamina", { diameterTop: 0.02, diameterBottom: 0.15, height: 0.2, tessellation: 5 }, scene);
+        lamina.material = pedra; lamina.parent = raiz; lamina.rotation.z = Math.PI / 2; lamina.position = V(0.1, 0.9, 0); lamina.scaling.z = 0.45; partes.push(lamina);
+        for (const y of [0.84, 0.96]) cil("_amarra" + y, corda, 0.058, 0.035, 0, y, 0, 0.058, 7);
+    } else if (tipo === "scutum") {
+        // escudo retangular e curvo, com umbo de bronze, friso claro e uma tira de metal no meio: o "scutum" da legião
+        const pano = pbr(scene, "escudo", "#808080", { rug: 0.7, dupla: true }), metal = pbr(scene, "ferro", "#b58d3e", { metal: 0.45, rug: 0.4 }), borda = pbr(scene, "borda", "#e2d6b8", { rug: 0.8 });
+        const R = 0.34, th = 0.62, alt = 0.8;
+        const curva = (y, k = 1) => { const c = []; for (let i = 0; i <= 10; i++) { const f = -th + 2 * th * i / 10; c.push(V(R * k * Math.sin(f), y, R * (Math.cos(f) - Math.cos(th)) * k)); } return c; };
+        const folha = BABYLON.MeshBuilder.CreateRibbon(nome + "_folha", { pathArray: [curva(-alt / 2), curva(-alt / 4), curva(0), curva(alt / 4), curva(alt / 2)], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        folha.material = pano; folha.parent = raiz; partes.push(folha);
+        for (const y of [alt / 2, -alt / 2]) {
+            const fita = BABYLON.MeshBuilder.CreateTube(nome + "_friso" + y, { path: curva(y, 1.004), radius: 0.017, tessellation: 5 }, scene);
+            fita.material = borda; fita.parent = raiz; partes.push(fita);
+        }
+        for (const x of [-th, th]) {
+            const lado = [V(R * Math.sin(x), -alt / 2, R * (Math.cos(x) - Math.cos(th))), V(R * Math.sin(x), alt / 2, R * (Math.cos(x) - Math.cos(th)))];
+            const fita = BABYLON.MeshBuilder.CreateTube(nome + "_borda" + x, { path: lado, radius: 0.017, tessellation: 5 }, scene);
+            fita.material = borda; fita.parent = raiz; partes.push(fita);
+        }
+        const tira = BABYLON.MeshBuilder.CreateBox(nome + "_tira", { width: 0.05, height: alt * 0.98, depth: 0.012 }, scene);
+        tira.material = metal; tira.parent = raiz; tira.position = V(0, 0, R * (1 - Math.cos(th)) * 0 + 0.0 + 0.016); partes.push(tira);
+        const meio = BABYLON.MeshBuilder.CreateSphere(nome + "_umbo", { diameter: 0.17, segments: 8, slice: 0.5 }, scene);
+        meio.material = metal; meio.parent = raiz; meio.rotation.x = Math.PI / 2; meio.position = V(0, 0, 0.012); partes.push(meio);
+        const raio = BABYLON.MeshBuilder.CreateBox(nome + "_raio", { width: 0.3, height: 0.05, depth: 0.012 }, scene);
+        raio.material = metal; raio.parent = raiz; raio.position = V(0, 0, 0.014); partes.push(raio);
+    }
+    for (const m of partes) { m.isPickable = false; corpo.meshes.push(m); if (m.material && !corpo.materials.includes(m.material)) corpo.materials.push(m.material); }
+    corpo.transformNodes.push(suporte, raiz);
+    return { suporte, raiz };
+}
+
+/** Prende um nó (com a posição e a rotação do mundo na pose atual) ao osso, para acompanhar a animação. */
+function fixarNoOsso(corpo, osso, filhos, posMundo, rotMundo) {
+    const no = new BABYLON.TransformNode("extra_" + osso.name, osso.getScene());
+    no.rotationQuaternion = rotMundo; no.position = posMundo;
+    no.setParent(osso);
+    for (const m of filhos) { m.parent = no; corpo.meshes.push(m); if (m.material && !corpo.materials.includes(m.material)) corpo.materials.push(m.material); m.isPickable = false; }
+    corpo.transformNodes.push(no);
+    return no;
+}
+
+/** Corte do corpo na altura y (vértices a menos de 2,5 cm, sem os braços): largura, profundidade e centro. */
+function secaoDoCorpo(corpo, y, meia = 0.24) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const m of corpo.meshes) {
+        if (!m.getPositionData || /elmo|extra/.test(m.name) || !m.skeleton) continue;
+        m.computeWorldMatrix(true);
+        const d = m.getPositionData(true); if (!d) continue;
+        const w = m.getWorldMatrix();
+        for (let k = 0; k < d.length; k += 3) {
+            const q = BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w);
+            if (Math.abs(q.y - y) < 0.025 && Math.abs(q.x) < meia) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+        }
+    }
+    if (x0 > x1) return { cx: 0, cz: 0.05, larg: 0.24, prof: 0.2, z0: -0.05, z1: 0.15 };
+    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, larg: x1 - x0, prof: z1 - z0, z0, z1 };
+}
+
+/** Medidas do corpo na pose em T, para vestir peças por cima. */
+function medir(ctx) {
+    const { pos } = ctx;
+    return { alt: pos("Head").subtract(pos("Hips")).length(), larg: pos("UpperArm.R").subtract(pos("UpperArm.L")).length(), yQuadril: pos("Hips").y, yTorso: pos("Torso").y, yPeito: pos("Chest").y, yPescoco: pos("Neck").y };
+}
+
+const QUAD = () => BABYLON.Quaternion.Identity();   // as peças são medidas no mundo, na pose em T: eixos do mundo
+
+const EXTRAS = {
+    // couraça: peitoral e costas. estilo "musculo" (bronze, com a forma do tronco) ou "aco" (peitoral com crista central e abas na cintura)
+    couraca(ctx, o = {}) {
+        const { scene, nos, corpo } = ctx;
+        const { alt, yTorso, yPeito } = medir(ctx);
+        const yM = (yTorso + yPeito) / 2;
+        const cortes = [yM - alt * 0.12, yM, yM + alt * 0.12].map(y => secaoDoCorpo(corpo, y));
+        const z0 = Math.min(...cortes.map(c => c.z0)), z1 = Math.max(...cortes.map(c => c.z1));
+        const s = { cx: 0, cz: (z0 + z1) / 2 + 0.008, larg: Math.max(...cortes.map(c => c.larg)), prof: z1 - z0 };
+        const aco = o.estilo === "aco";
+        const mat = aco ? pbr(scene, "peitoral", "#8d9399", { metal: 0.4, rug: 0.42 }) : pbr(scene, "bronze", "#b98a3e", { metal: 0.45, rug: 0.4 });
+        const bruto = BABYLON.MeshBuilder.CreateSphere("couraca", { diameterX: s.larg * 1.18, diameterY: alt * 0.5, diameterZ: s.prof * 1.28, segments: 14 }, scene);
+        bruto.material = mat;
+        const partes = [bruto];
+        if (aco) {
+            const crista = BABYLON.MeshBuilder.CreateBox("couraca_crista", { width: s.larg * 0.05, height: alt * 0.4, depth: s.prof * 0.1 }, scene);
+            crista.material = mat; crista.position = V(0, -alt * 0.02, s.prof * 0.58); partes.push(crista);
+            const aba = BABYLON.MeshBuilder.CreateCylinder("couraca_abas", { diameterTop: s.larg * 0.9, diameterBottom: s.larg * 1.25, height: alt * 0.12, tessellation: 14 }, scene);
+            aba.material = mat; aba.position.y = -alt * 0.27; aba.scaling.z = s.prof / s.larg * 1.1; partes.push(aba);
+        } else {
+            const friso = BABYLON.MeshBuilder.CreateTorus("couraca_friso", { diameter: s.larg * 0.95, thickness: s.larg * 0.045, tessellation: 18 }, scene);
+            friso.material = mat; friso.scaling.z = s.prof / s.larg * 1.05; friso.position.y = -alt * 0.23; partes.push(friso);
+        }
+        partes.slice(1).forEach(m => m.parent = bruto);
+        fixarNoOsso(corpo, nos.get("Chest"), [bruto], V(s.cx, yM + alt * 0.015, s.cz), QUAD());
+        for (const m of partes.slice(1)) { corpo.meshes.push(m); m.isPickable = false; if (!corpo.materials.includes(m.material)) corpo.materials.push(m.material); }
+    },
+    // lorica segmentata: faixas de aço sobrepostas em volta do tronco, ombreiras e cinto com tiras
+    segmentata(ctx) {
+        const { scene, nos, corpo, pos, cima } = ctx;
+        const { alt, yPeito, yQuadril, yPescoco } = medir(ctx);
+        const aco = pbr(scene, "lorica", "#9aa0a6", { metal: 0.4, rug: 0.4 }), couro = pbr(scene, "couro", "#4c331c", { rug: 0.85 }), latao = pbr(scene, "latao", "#b58d3e", { metal: 0.45, rug: 0.4 });
+        const topo = yPeito + alt * 0.04, base = yQuadril + alt * 0.1, N = 6, passo = (topo - base) / N;
+        for (let i = 0; i < N; i++) {
+            const y = topo - passo * (i + 0.5), s = secaoDoCorpo(corpo, y);
+            const anel = BABYLON.MeshBuilder.CreateCylinder("lorica_" + i, { diameterTop: 1, diameterBottom: 1.04, height: passo * 1.22, tessellation: 18 }, scene);
+            anel.material = aco; anel.scaling = V(s.larg * 1.2, 1, s.prof * 1.22);
+            const matI = i % 2 ? aco : pbr(scene, "lorica" + i, "#868c92", { metal: 0.4, rug: 0.42 }); anel.material = matI;
+            fixarNoOsso(corpo, nos.get(i < 2 ? "Chest" : "Torso"), [anel], V(s.cx, y, s.cz), QUAD());
+        }
+        // ombreiras: três placas curvas que descem pelo ombro
+        for (const lado of ["L", "R"]) {
+            const p0 = pos("UpperArm." + lado);
+            for (let k = 0; k < 3; k++) {
+                const placa = BABYLON.MeshBuilder.CreateSphere("lorica_ombro" + lado + k, { diameterX: alt * (0.25 - k * 0.03), diameterY: alt * 0.13, diameterZ: alt * (0.25 - k * 0.03), segments: 8, slice: 0.5 }, scene);
+                placa.material = aco;
+                fixarNoOsso(corpo, nos.get("UpperArm." + lado), [placa], p0.add(cima.scale(alt * 0.045 - k * alt * 0.02)).add(V(Math.sign(p0.x) * alt * 0.015 * k, 0, 0)), QUAD());
+            }
+        }
+        // cíngulo: cinto com tiras de couro e rebites de bronze
+        const sq = secaoDoCorpo(corpo, yQuadril + alt * 0.06);
+        const cinto = BABYLON.MeshBuilder.CreateTorus("cingulo", { diameter: sq.larg * 1.1, thickness: alt * 0.03, tessellation: 20 }, scene);
+        cinto.material = couro; cinto.scaling.z = sq.prof / sq.larg * 1.05;
+        const partes = [cinto];
+        for (let i = 0; i < 5; i++) {
+            const tira = BABYLON.MeshBuilder.CreateBox("cingulo_tira" + i, { width: alt * 0.03, height: alt * 0.13, depth: alt * 0.01 }, scene);
+            tira.material = couro; tira.parent = cinto; tira.position = V((i - 2) * alt * 0.045, -alt * 0.07, sq.prof * 0.55);
+            const rebite = BABYLON.MeshBuilder.CreateSphere("cingulo_rebite" + i, { diameter: alt * 0.022, segments: 5 }, scene);
+            rebite.material = latao; rebite.parent = cinto; rebite.position = V((i - 2) * alt * 0.045, -alt * 0.12, sq.prof * 0.56);
+            partes.push(tira, rebite);
+        }
+        cinto.rotation.x = Math.PI / 2;
+        partes.slice(1).forEach(m => { m.parent = null; });
+        const raizCinto = new BABYLON.TransformNode("cingulo_no", scene);
+        cinto.parent = raizCinto; cinto.rotation.x = Math.PI / 2;
+        // as tiras ficam no referencial do cinto girado; refaz em coordenadas do nó
+        for (let i = 0; i < 5; i++) {
+            partes[1 + i * 2].parent = raizCinto; partes[1 + i * 2].position = V((i - 2) * alt * 0.045, -alt * 0.07, sq.prof * 0.55);
+            partes[2 + i * 2].parent = raizCinto; partes[2 + i * 2].position = V((i - 2) * alt * 0.045, -alt * 0.12, sq.prof * 0.56);
+        }
+        fixarNoOsso(corpo, nos.get("Hips"), [raizCinto], V(sq.cx, yQuadril + alt * 0.06, sq.cz), QUAD());
+        for (const m of partes) { corpo.meshes.push(m); m.isPickable = false; if (!corpo.materials.includes(m.material)) corpo.materials.push(m.material); }
+    },
+    // grevas: protegem a canela, do joelho ao tornozelo
+    grevas(ctx) {
+        const { scene, nos, pos, corpo } = ctx;
+        const { alt } = medir(ctx);
+        const bronze = pbr(scene, "bronze", "#b98a3e", { metal: 0.45, rug: 0.4 });
+        for (const lado of ["L", "R"]) {
+            const joelho = pos("LowerLeg." + lado), pe = pos("Foot." + lado);
+            const v = pe.subtract(joelho), comp = v.length();
+            const g = BABYLON.MeshBuilder.CreateCylinder("greva_" + lado, { diameterTop: alt * 0.15, diameterBottom: alt * 0.11, height: comp * 0.82, tessellation: 10 }, scene);
+            g.material = bronze;
+            fixarNoOsso(corpo, nos.get("LowerLeg." + lado), [g], joelho.add(v.scale(0.5)).add(V(0, 0, alt * 0.008)), baseDe(v.clone(), V(0, 0, 1)));
+        }
+    },
+    // túnica comprida até o joelho, na cor do reino, com barra clara
+    tunica_longa(ctx) {
+        const { scene, nos, corpo } = ctx;
+        const { alt, yQuadril } = medir(ctx);
+        const s = secaoDoCorpo(corpo, yQuadril);
+        const pano = pbr(scene, "tunica", "#808080", { rug: 0.9 }), barra = pbr(scene, "barra", "#d9c477", { metal: 0.2, rug: 0.6 });
+        const alto = alt * 0.36, dBase = s.larg * 1.75;
+        const saia = BABYLON.MeshBuilder.CreateCylinder("tunica_saia", { diameterTop: s.larg * 1.12, diameterBottom: dBase, height: alto, tessellation: 18 }, scene);
+        saia.material = pano; saia.scaling.z = s.prof / s.larg * 1.1;
+        const friso = BABYLON.MeshBuilder.CreateTorus("tunica_barra", { diameter: dBase * 0.985, thickness: alt * 0.022, tessellation: 24 }, scene);
+        friso.material = barra; friso.parent = saia; friso.position.y = -alto / 2 + alt * 0.01;
+        fixarNoOsso(corpo, nos.get("Hips"), [saia], V(s.cx, yQuadril - alto * 0.22, s.cz), QUAD());
+        corpo.meshes.push(friso); friso.isPickable = false; corpo.materials.push(barra);
+    },
+    // capa presa nos ombros, pendendo nas costas
+    capa(ctx, o = {}) {
+        const { scene, nos, corpo } = ctx;
+        const { alt, yPeito, yPescoco } = medir(ctx);
+        const s = secaoDoCorpo(corpo, (yPeito + yPescoco) / 2);
+        const pano = pbr(scene, "capa", "#808080", { rug: 0.9, dupla: true }), broche = pbr(scene, "broche", "#c9a227", { metal: 0.45, rug: 0.4 });
+        const comp = alt * (o.comprimento ?? 0.62), larg = s.larg * 0.95;
+        const N = 8, M = 6, pos = [], ind = [];
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) {
+            const u = i / M - 0.5, v = j / N;
+            pos.push(u * larg * (1 + 0.2 * v), -v * comp, -(s.prof * 0.55) - Math.sin(Math.PI * Math.min(1, v * 1.3)) * 0.035 - v * s.prof * 0.35 - Math.abs(u) * 0.05);
+        }
+        for (let j = 0; j < N; j++) for (let i = 0; i < M; i++) { const a = j * (M + 1) + i; ind.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1); }
+        const m = new BABYLON.Mesh("capa", scene);
+        const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind;
+        const nor = []; BABYLON.VertexData.ComputeNormals(pos, ind, nor); vd.normals = nor; vd.applyToMesh(m);
+        m.material = pano;
+        const gola = BABYLON.MeshBuilder.CreateSphere("capa_broche", { diameter: alt * 0.05, segments: 6 }, scene);
+        gola.material = broche; gola.parent = m; gola.position = V(0, 0, s.prof * 0.55 + 0.02);
+        fixarNoOsso(corpo, nos.get("Chest"), [m], V(s.cx, yPescoco - alt * 0.02, s.cz), QUAD());
+        corpo.meshes.push(gola); gola.isPickable = false; corpo.materials.push(broche);
+    },
+    // casaca: abas que descem da cintura, na cor do reino
+    casaca(ctx) {
+        const { scene, nos, corpo } = ctx;
+        const { alt, yQuadril } = medir(ctx);
+        const s = secaoDoCorpo(corpo, yQuadril);
+        const pano = pbr(scene, "casaca", "#808080", { rug: 0.9 }), claro = pbr(scene, "debrum", "#e6dfcb", { rug: 0.9 });
+        const alto = alt * 0.34, dBase = s.larg * 1.5;
+        const abas = BABYLON.MeshBuilder.CreateCylinder("casaca_abas", { diameterTop: s.larg * 1.1, diameterBottom: dBase, height: alto, tessellation: 16 }, scene);
+        abas.material = pano; abas.scaling.z = s.prof / s.larg * 1.15;
+        const barra = BABYLON.MeshBuilder.CreateTorus("casaca_barra", { diameter: dBase * 0.985, thickness: alt * 0.016, tessellation: 24 }, scene);
+        barra.material = claro; barra.parent = abas; barra.position.y = -alto / 2;
+        fixarNoOsso(corpo, nos.get("Hips"), [abas], V(s.cx, yQuadril - alto * 0.3, s.cz), QUAD());
+        corpo.meshes.push(barra); corpo.materials.push(claro); barra.isPickable = false;
+    },
+    // dois cinturões brancos cruzados sobre o peito
+    cinturoes(ctx) {
+        const { scene, nos, corpo } = ctx;
+        const { alt, yTorso, yPeito } = medir(ctx);
+        const couro = pbr(scene, "cinto", "#e9e3d2", { rug: 0.85 }), latao = pbr(scene, "latao", "#b58d3e", { metal: 0.45, rug: 0.4 });
+        const yM = (yTorso + yPeito) / 2, s = secaoDoCorpo(corpo, yM);
+        const partes = [];
+        for (const lado of [-1, 1]) {
+            const caminho = [];
+            for (let i = 0; i <= 8; i++) {
+                const t = i / 8, x = lado * s.larg * 0.42 * (1 - 2 * t), y = alt * (0.22 - 0.5 * t);
+                caminho.push(V(x, y, (s.prof / 2) * 1.12 * Math.sqrt(Math.max(0.05, 1 - (x / (s.larg * 0.62)) ** 2))));
+            }
+            const fita = BABYLON.MeshBuilder.CreateTube("cinto" + lado, { path: caminho, radius: alt * 0.014, tessellation: 5, cap: BABYLON.Mesh.CAP_ALL }, scene);
+            fita.material = couro; partes.push(fita);
+        }
+        const fivela = BABYLON.MeshBuilder.CreateBox("cinto_fivela", { width: alt * 0.05, height: alt * 0.05, depth: alt * 0.02 }, scene);
+        fivela.material = latao; fivela.position = V(0, 0, s.prof * 0.62); partes.push(fivela);
+        fixarNoOsso(corpo, nos.get("Chest"), partes, V(s.cx, yM, s.cz), QUAD());
+    },
+    // calções bufantes (pluderhosen) com faixas, na cor do reino
+    calcoes(ctx) {
+        const { scene, nos, pos, corpo } = ctx;
+        const { alt } = medir(ctx);
+        const pano = pbr(scene, "calcao", "#808080", { rug: 0.9 }), faixa = pbr(scene, "faixa", "#d9c477", { rug: 0.7 });
+        for (const lado of ["L", "R"]) {
+            const quadril = pos("UpperLeg." + lado), joelho = pos("LowerLeg." + lado), v = joelho.subtract(quadril);
+            const g = BABYLON.MeshBuilder.CreateSphere("calcao_" + lado, { diameterX: alt * 0.26, diameterY: v.length() * 0.95, diameterZ: alt * 0.26, segments: 10 }, scene);
+            g.material = pano;
+            const liga = BABYLON.MeshBuilder.CreateTorus("calcao_liga_" + lado, { diameter: alt * 0.16, thickness: alt * 0.018, tessellation: 14 }, scene);
+            liga.material = faixa; liga.parent = g; liga.position.y = -v.length() * 0.45;
+            fixarNoOsso(corpo, nos.get("UpperLeg." + lado), [g], quadril.add(v.scale(0.52)), baseDe(v.clone(), V(0, 0, 1)));
+            corpo.meshes.push(liga); liga.isPickable = false; corpo.materials.push(faixa);
+        }
+    },
+    // pele de animal jogada no ombro e nas costas
+    peles(ctx) {
+        const { scene, nos, corpo, pos } = ctx;
+        const { alt, yPeito } = medir(ctx);
+        const s = secaoDoCorpo(corpo, yPeito - alt * 0.05);
+        const pelo = pbr(scene, "pele", "#6d573d", { rug: 1 }), claro = pbr(scene, "pele_clara", "#a58f6a", { rug: 1 });
+        const ombro = BABYLON.MeshBuilder.CreateSphere("pele_ombro", { diameterX: alt * 0.5, diameterY: alt * 0.2, diameterZ: alt * 0.36, segments: 8 }, scene);
+        ombro.material = pelo;
+        const costas = BABYLON.MeshBuilder.CreateSphere("pele_costas", { diameterX: s.larg * 0.55, diameterY: alt * 0.42, diameterZ: alt * 0.12, segments: 8 }, scene);
+        costas.material = pelo; costas.parent = ombro; costas.position = V(alt * 0.06, -alt * 0.2, -alt * 0.04); costas.rotation.z = 0.35;
+        const borda = BABYLON.MeshBuilder.CreateTorus("pele_borda", { diameter: alt * 0.4, thickness: alt * 0.04, tessellation: 12 }, scene);
+        borda.material = claro; borda.parent = ombro; borda.rotation.x = Math.PI / 2; borda.position = V(0, -alt * 0.02, alt * 0.0);
+        const p = pos("UpperArm.L");
+        fixarNoOsso(corpo, nos.get("Chest"), [ombro], V(p.x * 0.55, yPeito + alt * 0.02, s.cz), QUAD());
+        for (const m of [costas, borda]) { corpo.meshes.push(m); m.isPickable = false; if (!corpo.materials.includes(m.material)) corpo.materials.push(m.material); }
+    },
+    // ombreiras na cor do reino
+    ombreiras(ctx) {
+        const { scene, nos, pos, cima, corpo } = ctx;
+        const { alt, larg } = medir(ctx);
+        const placa = pbr(scene, "ombreira", "#808080", { metal: 0.3, rug: 0.5 });
+        for (const lado of ["L", "R"]) {
+            const o = BABYLON.MeshBuilder.CreateSphere("ombreira_" + lado, { diameterX: larg * 0.2, diameterY: larg * 0.11, diameterZ: larg * 0.2, segments: 8, slice: 0.5 }, scene);
+            o.material = placa;
+            fixarNoOsso(corpo, nos.get("UpperArm." + lado), [o], pos("UpperArm." + lado).add(cima.scale(larg * 0.045)), QUAD());
+        }
+    },
+};
+
+/** Cúpula que passa por fora do cabelo, a partir do envelope medido da cabeça. */
+function cupulaDe(scene, nome, g, { k = 1, alto = 1, passos = 10, lado = 36, desce = 0 } = {}) {
+    const pos = [], ind = [];
+    for (let j = 0; j <= passos; j++) for (let i = 0; i < lado; i++) {
+        const az = i / lado * Math.PI * 2, el = j / passos * Math.PI / 2;
+        const n = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
+        const r = g.raio(n) * k;
+        pos.push(n[0] * r * g.largura / 2, n[1] * r * g.altura * alto - desce, n[2] * r * g.fundura / 2);
+    }
+    for (let j = 0; j < passos; j++) for (let i = 0; i < lado; i++) {
+        const A = j * lado + i, B = j * lado + (i + 1) % lado, C = (j + 1) * lado + i, D = (j + 1) * lado + (i + 1) % lado;
+        ind.push(A, C, B, B, C, D);
+    }
+    const m = new BABYLON.Mesh(nome, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind;
+    const nor = []; BABYLON.VertexData.ComputeNormals(pos, ind, nor); vd.normals = nor; vd.applyToMesh(m);
+    return m;
+}
+
+/** Aba em volta da cabeça. altura(a) = quanto a borda sobe no ângulo a (0 = frente); folga(a) = quanto a aba se afasta do crânio. */
+function abaDe(scene, nome, g, { altura, folga, passos = 40 }) {
+    const rx = g.raio([1, 0, 0]) * g.largura / 2 * 1.03, rz = g.raio([0, 0, 1]) * g.fundura / 2 * 1.03;
+    const pos = [], ind = [], borda = [];
+    for (let i = 0; i <= passos; i++) {
+        const a = i / passos * Math.PI * 2, f = folga(a), y = altura(a);
+        pos.push(Math.sin(a) * rx * 0.99, -g.e * 0.2, Math.cos(a) * rz * 0.99);
+        const ex = Math.sin(a) * rx * f, ez = Math.cos(a) * rz * f;
+        pos.push(ex, y, ez); borda.push(V(ex, y, ez));
+    }
+    for (let i = 0; i < passos; i++) { const A = i * 2; ind.push(A, A + 1, A + 2, A + 2, A + 1, A + 3); }
+    const m = new BABYLON.Mesh(nome, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind;
+    const nor = []; BABYLON.VertexData.ComputeNormals(pos, ind, nor); vd.normals = nor; vd.applyToMesh(m);
+    return { m, borda };
+}
+
+/** Chapéus e elmos que não são o elmo aberto. */
+function chapeu(scene, corpo, nome, g) {
+    const suporte = new BABYLON.TransformNode(nome, scene);
+    const partes = [], mats = [];
+    const parte = (m, mat) => { m.material = mat; m.parent = suporte; m.isPickable = false; partes.push(m); if (!mats.includes(mat)) mats.push(mat); return m; };
+    const { altura, e } = g;
+    if (g.estilo === "tricornio") {
+        const feltro = pbr(scene, "feltro", "#1c1a19", { rug: 0.95, dupla: true }), ouro = pbr(scene, "ouro", "#b8913a", { metal: 0.4, rug: 0.45 }), roseta = pbr(scene, "cockade", "#808080", { rug: 0.7 });
+        parte(cupulaDe(scene, nome + "_copa", g, { k: 1.03, alto: 0.95, passos: 6, desce: e * 0.5 }), feltro);
+        const { m, borda } = abaDe(scene, nome + "_aba", g, {
+            altura: a => { const c3 = Math.cos(3 * a); return altura * (0.58 * Math.pow(Math.max(0, c3), 1.4) - 0.03 * Math.max(0, -c3)) + e * 0.2; },
+            folga: a => { const c3 = Math.cos(3 * a); return 1.55 + 0.42 * Math.pow(Math.max(0, c3), 1.4) - 0.12 * Math.max(0, -c3); },
+        });
+        parte(m, feltro);
+        parte(BABYLON.MeshBuilder.CreateTube(nome + "_debrum", { path: borda, radius: e * 0.45, tessellation: 5, cap: BABYLON.Mesh.NO_CAP }, scene), ouro);
+        const r1 = parte(BABYLON.MeshBuilder.CreateCylinder(nome + "_roseta", { diameter: altura * 0.32, height: e * 0.7, tessellation: 12 }, scene), roseta);
+        r1.rotation.x = Math.PI / 2; r1.position = V(0, altura * 0.42, g.raio([0, 0, 1]) * g.fundura / 2 * 1.18);
+    } else if (g.estilo === "morriao") {
+        // morrião: cúpula com crista e aba em forma de barco, levantada na frente e atrás
+        const aco = pbr(scene, "morriao", "#8a9097", { metal: 0.45, rug: 0.4, dupla: true }), ouro = pbr(scene, "latao", "#b58d3e", { metal: 0.45, rug: 0.4 }), pluma = pbr(scene, "pluma", "#808080", { rug: 0.9, dupla: true });
+        parte(cupulaDe(scene, nome + "_copa", g, { k: 1.04, alto: 1.0, passos: 8, desce: e * 0.4 }), aco);
+        const { m, borda } = abaDe(scene, nome + "_aba", g, {
+            altura: a => altura * 0.34 * Math.pow(Math.abs(Math.cos(a)), 1.6) + e * 0.1,
+            folga: a => 1.42 + 0.25 * Math.pow(Math.abs(Math.cos(a)), 1.4),
+        });
+        parte(m, aco);
+        parte(BABYLON.MeshBuilder.CreateTube(nome + "_debrum", { path: borda, radius: e * 0.4, tessellation: 5, cap: BABYLON.Mesh.NO_CAP }, scene), ouro);
+        // crista alta de frente para trás
+        const base = [], topo = [];
+        for (let i = 0; i <= 14; i++) {
+            const a = 0.05 + (Math.PI - 0.1) * i / 14, n = [0, Math.sin(a), Math.cos(a)];
+            const r = g.raio(n) * 1.04;
+            base.push(V(0, n[1] * r * altura, n[2] * r * g.fundura / 2));
+            topo.push(V(0, n[1] * r * altura + altura * (0.14 + 0.14 * Math.sin(Math.PI * i / 14)), n[2] * r * g.fundura / 2));
+        }
+        const crista = BABYLON.MeshBuilder.CreateRibbon(nome + "_crista", { pathArray: [base, topo], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        parte(crista, aco);
+        // penacho de plumas na cor do reino, preso atrás da crista
+        const pb = [], pt = [];
+        for (let i = 0; i <= 8; i++) {
+            const t = i / 8, z = -g.fundura * 0.36 - t * g.fundura * 0.25, y = altura * (0.78 + 0.12 * Math.sin(Math.PI * t * 0.9));
+            pb.push(V(-e * 0.4, y, z)); pt.push(V(e * 0.4, y - altura * 0.3 * t, z - g.fundura * 0.1 * t));
+        }
+        parte(BABYLON.MeshBuilder.CreateRibbon(nome + "_pluma", { pathArray: [pb, pt], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene), pluma);
+    } else if (g.estilo === "cristaluz") {
+        // crista de luz sobre o capacete tático, na cor do reino
+        const pluma = pbr(scene, "pluma", "#808080", { rug: 0.5, emissivo: "#707070", dupla: true });
+        const base = [], topo = [];
+        for (let i = 0; i <= 14; i++) {
+            const a = 0.1 + (Math.PI - 0.2) * i / 14, n = [0, Math.sin(a), Math.cos(a)];
+            const r = g.raio(n) * 1.02;
+            base.push(V(0, n[1] * r * altura, n[2] * r * g.fundura / 2));
+            topo.push(V(0, n[1] * r * altura + altura * (0.16 + 0.7 * Math.pow(Math.sin(Math.PI * i / 14), 0.9)), n[2] * r * g.fundura / 2 - (i > 8 ? (i - 8) * altura * 0.03 : 0)));
+        }
+        parte(BABYLON.MeshBuilder.CreateRibbon(nome + "_crista", { pathArray: [base, topo], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene), pluma);
+    }
+    for (const m of partes) corpo.meshes.push(m);
+    corpo.transformNodes.push(suporte);
+    corpo.materials.push(...mats);
     return suporte;
 }
 
@@ -286,6 +793,11 @@ export async function montarMolde(scene, pasta, tipo) {
         raiz.computeWorldMatrix(true);
         for (const n of corpo.transformNodes) n.computeWorldMatrix(true);
     };
+    // peças de roupa e armadura: medidas e presas aos ossos ainda na pose em T, onde o corpo está reto e simétrico
+    if (t.extras) {
+        const posT = n => nos.get(n).getAbsolutePosition().clone();
+        for (const ex of t.extras) { const [nome, op] = Array.isArray(ex) ? ex : [ex, {}]; EXTRAS[nome]({ scene, nos, pos: posT, frente, direita, cima, corpo }, op); }
+    }
     aplicar(pegada);
     const punho = new Map();
     for (const lado of Object.keys(t.maos))
@@ -321,8 +833,9 @@ export async function montarMolde(scene, pasta, tipo) {
     const pos = n => nos.get(n).getAbsolutePosition().clone();
     // (o sinal de "frente" foi conferido nas fotos: o rosto fica para o lado de +frente)
     for (const [lado, m] of Object.entries(t.maos)) {
-        const nome = m.arq.replace(".glb", "") + "." + lado;
-        const { suporte, raiz: r } = await carregarItem(scene, pasta, m.arq, nome, corpo);
+        if (m.apoio) continue;
+        const nome = (m.arq ?? m.proc).replace(".glb", "") + "." + lado;
+        const { suporte, raiz: r } = m.proc ? itemProc(scene, m.proc, nome, corpo) : await carregarItem(scene, pasta, m.arq, nome, corpo);
         const { min, max } = r.getHierarchyBoundingVectors(true);
         const maior = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
         const k = m.tam / maior;
@@ -460,9 +973,9 @@ export async function montarMolde(scene, pasta, tipo) {
                 const lado0 = lat.length ? max(lat, p => Math.abs(p.l - centroL)) : (largura / 2);
                 return { x: centroL - cL + lado * (lado0 + e * 0.5), alto: aroU - baixoCara, comp, z: zMeio - cF };
             });
-            const suporte = elmoAberto(scene, corpo, "elmo@" + nomeBase, {
-                largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt,
-            });
+            const medidas = { largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt, estilo: t.elmo.estilo };
+            const suporte = ["tricornio", "morriao", "cristaluz"].includes(t.elmo.estilo) ? chapeu(scene, corpo, "elmo@" + nomeBase, medidas)
+                : elmoAberto(scene, corpo, "elmo@" + nomeBase, medidas);
             suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
             suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));
             suporte.parent = osso;
@@ -484,7 +997,7 @@ export async function montarMolde(scene, pasta, tipo) {
     corpo.removeAllFromScene();
     corpo.metadata = {
         tipo, escala: ALTURA / Math.max(0.01, max.y - min.y), quantos: t.quantos, poses: t.poses,
-        tinta: t.tinta, cabecas: [...new Set(cabecas.map(c => c.name.replace(/_primitive\d+$/, "")))],
+        tinta: t.tinta, emissivo: t.emissivo, cabecas: [...new Set(cabecas.map(c => c.name.replace(/_primitive\d+$/, "")))],
         semElmo: t.elmo?.semElmo ?? [],
     };
     return corpo;
@@ -532,8 +1045,9 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
             }
             const mat = m.material;
             if (!mat) continue;
-            const nomeMat = mat.name.replace(/^.*?_\d+_/, "").replace(/^.*?(roupa:|escudo:|espada:|taco:|martelo:|elmo:)/, "$1");
+            const nomeMat = mat.name.replace(/^.*?_\d+_/, "").replace(/^.*?(roupa:|escudo:|espada:|taco:|martelo:|elmo:|proc:|escudo-redondo:|escudo-heater:|gladio:|lanca:)/, "$1");
             if (tinta[nomeMat]) mat.albedoColor = corDe(tinta[nomeMat], corReino).toLinearSpace();
+            if (molde.metadata.emissivo?.[nomeMat]) mat.emissiveColor = BABYLON.Color3.FromHexString(molde.metadata.emissivo[nomeMat]).toLinearSpace();
             if (/Skin/.test(nomeMat) && !mat._peleFeita) { mat.albedoColor = mat.albedoColor.scale(pele); mat._peleFeita = true; }
         }
         const anims = {};

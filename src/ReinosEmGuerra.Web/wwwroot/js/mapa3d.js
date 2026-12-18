@@ -107,7 +107,7 @@ export async function iniciar(canvasId, dotnetRef, mapa) {
     try {
         await carregarMoldes();
         carregarTexturas();
-        await carregarPersonagens();
+        await garantirPersonagens(mapa);
     } catch (e) { console.error(e); avisar("erro"); return false; }
 
     desenhar(mapa);
@@ -516,10 +516,23 @@ function configurarToque() {
 
 // ---------------- Tropas ----------------
 
-async function carregarPersonagens() {
-    // gente adulta (Quaternius, CC0) vestida, armada e animada; montada uma vez e copiada para cada tropa
-    for (const tipo of ["Batedor", "Guerreiro", "Construtor", "Cientista", "Colono"])
-        personagens[tipo] = await montarMolde(scene, base() + "modelos/tropas/", tipo);
+const moldesPendentes = new Map();   // tipo -> promessa do molde que ainda está sendo montado
+
+/**
+ * Gente adulta (Quaternius, CC0) vestida, armada e animada; montada uma vez e copiada para cada tropa.
+ * Só monta o que aparece no mapa agora (cada povo e cada era tem o seu guerreiro), o resto vem quando precisar.
+ */
+async function garantirPersonagens(mapa) {
+    const tipos = new Set(["Batedor", ...(mapa.unidades ?? []).map(u => u.visual)]);
+    await Promise.all([...tipos].filter(t => !personagens[t]).map(tipo => {
+        if (!moldesPendentes.has(tipo)) {
+            moldesPendentes.set(tipo, montarMolde(scene, base() + "modelos/tropas/", tipo)
+                .then(m => { personagens[tipo] = m; })
+                .catch(e => console.warn("sem molde para", tipo, e))
+                .finally(() => moldesPendentes.delete(tipo)));
+        }
+        return moldesPendentes.get(tipo);
+    }));
 }
 
 /** Altura do chão num ponto do mundo (o mar fica no nível 0). */
@@ -626,7 +639,7 @@ export function limparAlcance() {
 }
 
 /** Troca o mapa ou mostra o novo turno, sem recarregar as peças. */
-export function redesenhar(mapa) { if (scene) { desenhar(mapa); if (modo === "fundo") enquadrarFundo(); agitar(); } }
+export async function redesenhar(mapa) { if (scene) { await garantirPersonagens(mapa); desenhar(mapa); if (modo === "fundo") enquadrarFundo(); agitar(); } }
 
 /** "fundo": câmera de cinema girando atrás do menu. "jogo": o jogador controla. */
 export function definirModo(novo) {

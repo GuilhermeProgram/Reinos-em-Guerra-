@@ -43,10 +43,20 @@ public sealed class Unidade
     public int CasasFeitas { get; internal set; }
 
     /// <summary>
-    /// Qual desenho usar na tela. Só existe arte para o batedor (Idade da Pedra), o espadachim, o construtor e o cientista;
-    /// as outras eras usam o espadachim até a arte própria ficar pronta.
+    /// Qual desenho genérico usar na tela (o de quem não tem arte própria): um por era na linha do guerreiro.
+    /// Para o desenho de um povo específico, use <see cref="Partida.VisualDe"/>.
     /// </summary>
-    public string Visual => Tipo != TipoDeUnidade.Guerreiro ? Tipo.ToString() : Tropa!.Era == Era.Pedra ? "Batedor" : "Guerreiro";
+    public string Visual => Tipo != TipoDeUnidade.Guerreiro ? Tipo.ToString() : VisualGenerico(Tropa!.Era);
+
+    internal static string VisualGenerico(Era era) => era switch
+    {
+        Era.Pedra => "Batedor",
+        Era.Antiga => "Lanceiro",
+        Era.Medieval => "Guerreiro",
+        Era.Polvora => "Mosqueteiro",
+        _ => "Fuzileiro",
+    };
+
     public int Dono { get; }
     public Hexagono Posicao { get; internal set; }
 

@@ -13,21 +13,28 @@ import { join } from 'node:path';
 
 const [entrada, saida] = process.argv.slice(2);
 // original -> [arquivo no jogo, detalhe mantido, partes mantidas (fim do nome da malha) ou null = tudo]
-const LISTA = {
-  'Beach.glb':          ['roupa-pedra.glb', 0.5, ['Body', 'Legs', 'Feet', 'Head']],
-  'King.glb':           ['roupa-armadura.glb', 0.5, ['Body', 'Legs', 'Feet']],
-  'Adventurer.glb':     ['cabeca-barba.glb', 0.5, ['Head']],
-  'Casual2.glb':        ['cabeca-curta.glb', 0.5, ['Head']],
-  'Farmer.glb':         ['campones.glb', 0.5, null],
-  'Club.glb':           ['taco.glb', 0.7, null],
-  'Helmet1.glb':        ['elmo.glb', 0.6, null],
-  'Sword.glb':          ['espada.glb', 0.7, null],
-  'Shield_Round.glb':   ['escudo.glb', 0.7, null],
-  'Hammer_Small.glb':   ['martelo.glb', 0.7, null],
-};
+const LISTA = [
+  ['Beach.glb',          'roupa-pedra.glb', 0.5, ['Body', 'Legs', 'Feet', 'Head']],
+  ['King.glb',           'roupa-armadura.glb', 0.5, ['Body', 'Legs', 'Feet']],
+  ['Adventurer.glb',     'cabeca-barba.glb', 0.5, ['Head']],
+  ['Casual2.glb',        'cabeca-curta.glb', 0.5, ['Head']],
+  ['Farmer.glb',         'campones.glb', 0.5, null],
+  ['Club.glb',           'taco.glb', 0.7, null],
+  ['Helmet1.glb',        'elmo.glb', 0.6, null],
+  ['Sword.glb',          'espada.glb', 0.7, null],
+  ['Shield_Round.glb',   'escudo.glb', 0.7, null],
+  ['Hammer_Small.glb',   'martelo.glb', 0.7, null],
+  // eras novas: corpo de casaca (Casual2) para a Idade da Pólvora, corpo tático (Swat) para o Futuro, lança e escudo redondo da Antiguidade
+  ['Casual2.glb',        'roupa-casaca.glb', 0.5, ['Body', 'Legs', 'Feet']],
+  ['Swat.glb',           'roupa-swat.glb', 0.5, ['Body', 'Legs', 'Feet', 'Head']],
+  ['Spear.glb',          'lanca.glb', 0.7, null],
+  ['Shield_Round_2.glb', 'escudo-redondo.glb', 0.7, null],
+  ['ShortSword.glb',     'gladio.glb', 0.7, null],
+  ['Shield_Heater.glb',  'escudo-heater.glb', 0.7, null],
+];
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-for (const [orig, [nome, razao, partes]] of Object.entries(LISTA)) {
+for (const [orig, nome, razao, partes] of LISTA) {
   const doc = await io.read(join(entrada, orig));
   for (const a of doc.getRoot().listAnimations()) a.dispose();
   if (partes) for (const n of doc.getRoot().listNodes()) {
