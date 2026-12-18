@@ -20,7 +20,7 @@ async def main():
         pg = await b.new_page()
         pg.on("console", lambda m: print("navegador:", m.text) if m.type == "error" else None)
         await pg.goto("http://localhost:8766/fotografar.html")
-        await pg.wait_for_function("window.fotografar")
+        await pg.wait_for_function("window.fotografar", timeout=180000)
         dados = await pg.evaluate("fotografar()")
         await b.close()
     (PUBLICADO / "fotografar.html").unlink()

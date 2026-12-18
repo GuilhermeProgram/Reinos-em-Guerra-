@@ -249,7 +249,7 @@ export const CARGAS = {
             const madeira = pbr(scene, "madeira", "#6b4423", { rug: 0.8 }), saco = pbr(scene, "saco", "#8a7048", { rug: 1 }), capa = pbr(scene, "capa", "#8a3b2c", { rug: 1 });
             const ferro = pbr(scene, "ferro", "#4a4d51", { metal: 0.4, rug: 0.5 }), couro = pbr(scene, "couro", "#4a3320", { rug: 0.9 });
             const d = V(0, -0.38, -1).normalize();
-            const vara = parte(cil(scene, "furca_vara", alt * 0.028, alt * 1.15), madeira); vara.position = d.scale(alt * 0.12); apontar(vara, d);
+            const vara = parte(cil(scene, "furca_vara", alt * 0.028, alt * 1.15), madeira); vara.position = d.scale(alt * 0.42); apontar(vara, d);
             const fim = d.scale(alt * 0.62);
             const s = parte(BABYLON.MeshBuilder.CreateSphere("furca_saco", { diameterX: alt * 0.34, diameterY: alt * 0.3, diameterZ: alt * 0.32, segments: 6 }, scene), saco); s.position = fim.add(V(0, -alt * 0.06, 0));
             const r = parte(cil(scene, "furca_rolo", alt * 0.12, alt * 0.4), capa); r.rotation.z = PI / 2; r.position = fim.add(V(0, alt * 0.1, -alt * 0.05));

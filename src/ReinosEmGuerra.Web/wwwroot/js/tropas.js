@@ -261,7 +261,7 @@ for (const povo of Object.keys(POVOS)) {
 
 /**
  * Corpo e postura de cada papel. curva = quanto o tronco se inclina para a frente (radianos; negativo = peito aberto),
- * cabeca = quanto a cabeça se inclina a mais; largura/altura/prof = proporção do corpo.
+ * cabeca = quanto a cabeça se inclina a mais (negativo compensa a curva do tronco: as costas curvam, mas o olhar continua à frente); largura/altura/prof = proporção do corpo.
  *  guerreiro: ereto, ombros largos, peito aberto
  *  batedor (Pedra e Cobre): magro, meio agachado, alerta
  *  construtor: ombros e costas largos, curvado de tanto carregar peso
@@ -269,11 +269,11 @@ for (const povo of Object.keys(POVOS)) {
  *  colono: robusto, curvado sob a carga da viagem
  */
 export const PAPEIS = {
-    guerreiro: { curva: -0.07, cabeca: -0.05, largura: 1.07, altura: 1.04, prof: 1.05 },
-    batedor: { curva: 0.16, cabeca: -0.06, largura: 0.96, altura: 0.99, prof: 0.96 },
-    construtor: { curva: 0.40, cabeca: 0.06, largura: 1.1, altura: 0.96, prof: 1.12 },
-    cientista: { curva: 0.22, cabeca: 0.2, largura: 0.92, altura: 1.05, prof: 0.9 },
-    colono: { curva: 0.32, cabeca: 0.1, largura: 1.03, altura: 0.97, prof: 1.06 },
+    guerreiro: { curva: -0.07, cabeca: 0.05, largura: 1.07, altura: 1.04, prof: 1.05 },
+    batedor: { curva: 0.16, cabeca: -0.15, largura: 0.96, altura: 0.99, prof: 0.96 },
+    construtor: { curva: 0.40, cabeca: -0.37, largura: 1.1, altura: 0.96, prof: 1.12 },
+    cientista: { curva: 0.22, cabeca: -0.17, largura: 0.92, altura: 1.05, prof: 0.9 },
+    colono: { curva: 0.32, cabeca: -0.29, largura: 1.03, altura: 0.97, prof: 1.06 },
 };
 
 function papelDe(tipo) {
