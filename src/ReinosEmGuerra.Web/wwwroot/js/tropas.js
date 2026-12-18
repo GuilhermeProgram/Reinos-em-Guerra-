@@ -8,6 +8,8 @@
 //  - animações: "Universal Animation Library". Ela foi feita para outro esqueleto; o Babylon
 //    (AnimatorAvatar) traduz o movimento osso a osso para o nosso ("retarget").
 
+import { CABECA, CARGAS } from "./tropas-povos.js";
+
 /** Altura de cada pessoa no mapa (o hexágono tem 2 de largura). */
 export const ALTURA = 0.85;
 
@@ -22,6 +24,7 @@ export const ALTURA = 0.85;
 //  escudo: antebraço na frente do peito, escudo virado para o inimigo
 const GUARDA_ARMA = { braco: [-0.85, 0.3, 0.3], antebraco: [0.35, 0.9, 0.05] };
 const GUARDA_ESCUDO = { braco: [-0.75, 0.45, 0.3], antebraco: [0.2, 0.85, -0.35] };
+const ELMO_PADRAO = { folga: 1.04, testa: 0.04, bochecha: 0.2, nuca: 0.18, semElmo: [] };
 
 export const TIPOS = {
     Batedor: {
@@ -183,9 +186,76 @@ export const POVOS = {
 
 const ERAS_DO_JOGO = ["Pedra", "Cobre", "Bronze", "Ferro", "Ouro", "Aco", "Polvora", "Industrial", "Atomica"];
 const GENERICO_DA_ERA = ["Batedor", "Batedor", "Lanceiro", "Lanceiro", "Guerreiro", "Guerreiro", "Mosqueteiro", "Fuzileiro", "Soldado"];
+// Cabelo, chapéu, carga e ferramenta de cada povo e papel (peças em tropas-povos.js), a partir da pesquisa histórica:
+//  cabeca: peças de cabelo/chapéu/barba (o cabelo do modelo é escondido); cargas: o que leva nas costas, ombro e cinto;
+//  maos: ferramenta na mão. Quem tem "cabeca" também perde o chapéu de palha do camponês.
+const SEM_CABELO = { escondeCabelo: true };
+const CORPO_DO_CAMPONES = { roupa: "campones.glb", cabecas: ["Farmer_Head"], quantos: 1, tirarChapeu: true, mochila: false };
+const POR_POVO = {
+    Roma: {
+        // trabalhador: gorro de feltro (pileus), cesto de terra nas costas, martelo e prumo no cinto, picareta (dolabra) na mão
+        Construtor: { cabeca: ["pileus"], cargas: [["cesto_costas", { carga: "#7a5a3a" }], "ferramentas_cinto"], maos: { R: { proc: "picareta", tam: 0.8, pega: 0.3, frente: 0.3, cima: 0.95 } }, ...SEM_CABELO },
+        // colono: a furca com a sarcina no ombro (saco, capa enrolada, panela, pá e cesto) e a bolsa de couro
+        Colono: { cabeca: ["cabelo_cheio"], cargas: ["furca_sarcina", ["bolsa", { lado: -0.2 }]], ...SEM_CABELO },
+        // estudioso: cabelo cheio, estojo de rolos a tiracolo e um rolo de pergaminho na mão
+        Cientista: { cabeca: ["cabelo_cheio"], cargas: ["capsa"], maos: { R: { proc: "rolo_pergaminho", tam: 0.5, pega: 0.5, frente: 0.85, cima: 0.35 } }, ...SEM_CABELO },
+    },
+    Mongolia: {
+        // construtor da ger: maço de madeira, odre no quadril, chapéu de feltro e tranças
+        Construtor: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["odre"], maos: { R: { proc: "macete", tam: 0.7, pega: 0.3, frente: 0.3, cima: 0.95 } }, ...SEM_CABELO },
+        // colono nômade: o rolo de feltro da tenda e as varas nas costas, odre e bolsa
+        Colono: { cabeca: ["trancas", "chapeu_feltro"], cargas: ["rolo_feltro", "odre"], ...SEM_CABELO },
+        // sábio da estepe: tranças e bigode ralo, bolsa e um rolo
+        Cientista: { cabeca: ["trancas", "bigode_fino"], cargas: [["bolsa", { cor: "#5a3d26", lado: -0.2 }]], maos: { R: { proc: "rolo_pergaminho", tam: 0.5, pega: 0.5, frente: 0.85, cima: 0.35, cor: "#cbbd97" } }, ...SEM_CABELO },
+    },
+    China: {
+        // construtor: chapéu cônico de palha, vara com dois cestos de terra e o soquete de terra batida
+        Construtor: { cabeca: ["chapeu_palha"], cargas: [["vara_dois_cestos", { a: "terra", b: "terra" }]], maos: { R: { proc: "soquete", tam: 1.0, pega: 0.4, frente: 0.2, cima: 0.97 } }, ...SEM_CABELO },
+        // colono: coque cônico e vara com mudas e sementes
+        Colono: { cabeca: ["coque_conico"], cargas: [["vara_dois_cestos", { a: "muda", b: "muda" }], ["bolsa", { lado: -0.2, cor: "#7a5a34" }]], ...SEM_CABELO },
+        // letrado: gorro guan e feixe de tabuinhas de bambu
+        Cientista: { cabeca: ["guan"], cargas: ["feixe_bambu"], maos: { R: { proc: "rolo_pergaminho", tam: 0.5, pega: 0.5, frente: 0.85, cima: 0.35, cor: "#c4a85a", bambu: true } }, ...SEM_CABELO },
+    },
+};
+// guerreiros de cada povo nas eras em que ainda usam o equipamento do povo (a Idade da Pedra à do Aço)
+const GUERREIRO_DO_POVO = {
+    // Mongólia: sem elmo; chapéu de feltro com pele, tranças, del (túnica longa), aljava com arco curto
+    Mongolia: {
+        Pedra: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco"], extras: ["tunica_longa"] },
+        Cobre: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco"], extras: ["tunica_longa"] },
+        Bronze: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco", "odre"], extras: ["tunica_longa"], sem: ["elmo", "grevas"] },
+        Ferro: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco", "odre"], extras: ["tunica_longa"], sem: ["elmo", "grevas"] },
+        Ouro: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco", "odre"], extras: ["tunica_longa"], sem: ["elmo"] },
+        Aco: { cabeca: ["trancas", "chapeu_feltro", "bigode_fino"], cargas: ["aljava_arco", "odre"], extras: ["tunica_longa", "capa"], sem: ["elmo"] },
+    },
+    // China: sem elmo (o exército Qin ia de cabeça descoberta); coque cônico e capuz vermelho na infantaria, coque chato nos oficiais
+    China: {
+        Pedra: { cabeca: ["coque_conico"] },
+        Cobre: { cabeca: ["coque_conico", "bigode8"] },
+        Bronze: { cabeca: ["capuz", "bigode8"], sem: ["elmo", "grevas"] },
+        Ferro: { cabeca: ["capuz", "bigode8"], sem: ["elmo", "grevas"], extras: ["tunica_longa"] },
+        Ouro: { cabeca: ["coque_chato", "bigode8"], sem: ["elmo"], extras: ["tunica_longa"] },
+        Aco: { cabeca: ["coque_chato", "bigode8"], sem: ["elmo"], extras: ["tunica_longa", "capa"] },
+    },
+};
 for (const povo of Object.keys(POVOS)) {
-    if (povo !== "Roma") ERAS_DO_JOGO.forEach((e, k) => { TIPOS[`${povo}_${e}`] = { ...TIPOS[GENERICO_DA_ERA[k]] }; });
-    for (const papel of ["Construtor", "Cientista", "Colono"]) TIPOS[`${povo}_${papel}`] = { ...TIPOS[papel] };
+    if (povo !== "Roma") ERAS_DO_JOGO.forEach((e, k) => {
+        const base = { ...TIPOS[GENERICO_DA_ERA[k]] }, d = GUERREIRO_DO_POVO[povo]?.[e];
+        if (d) {
+            base.cabeca = d.cabeca; base.cargas = d.cargas; base.escondeCabelo = true;
+            base.tinta = { ...base.tinta, "proc:tunica": "reino", "proc:capa": "reino" };
+            if (d.extras) base.extras = d.extras;
+            else if (base.extras) base.extras = base.extras.filter(x => (Array.isArray(x) ? x[0] : x) !== "couraca");
+            if (d.sem?.includes("elmo")) delete base.elmo;
+            if (d.sem?.includes("grevas") && base.extras) base.extras = base.extras.filter(x => x !== "grevas");
+            if (!base.extras?.length) delete base.extras;
+        } else base.cabeca = [povo === "Mongolia" ? "bigode_fino" : "bigode8"];
+        TIPOS[`${povo}_${e}`] = base;
+    });
+    for (const papel of ["Construtor", "Cientista", "Colono"]) {
+        const extra = POR_POVO[povo]?.[papel] ?? {};
+        TIPOS[`${povo}_${papel}`] = { ...TIPOS[papel], ...CORPO_DO_CAMPONES, ...extra, maos: extra.maos ?? {}, tinta: { ...TIPOS[papel].tinta } };
+    }
     for (const k of Object.keys(TIPOS)) if (k.startsWith(povo + "_")) TIPOS[k].povo = povo;
 }
 
@@ -406,7 +476,7 @@ function pbr(scene, nome, cor, { metal = 0, rug = 0.9, emissivo = null, dupla = 
 }
 
 /** Arma ou escudo feito por código. Eixo y = comprimento, a origem do suporte é a pega; escudos olham para +z. */
-function itemProc(scene, tipo, nome, corpo) {
+function itemProc(scene, tipo, nome, corpo, op = {}) {
     const suporte = new BABYLON.TransformNode(nome, scene);
     const raiz = new BABYLON.TransformNode(nome + "_raiz", scene);
     raiz.parent = suporte;
@@ -464,6 +534,34 @@ function itemProc(scene, tipo, nome, corpo) {
         const lamina = BABYLON.MeshBuilder.CreateCylinder(nome + "_lamina", { diameterTop: 0.02, diameterBottom: 0.15, height: 0.2, tessellation: 5 }, scene);
         lamina.material = pedra; lamina.parent = raiz; lamina.rotation.z = Math.PI / 2; lamina.position = V(0.1, 0.9, 0); lamina.scaling.z = 0.45; partes.push(lamina);
         for (const y of [0.84, 0.96]) cil("_amarra" + y, corda, 0.058, 0.035, 0, y, 0, 0.058, 7);
+    } else if (tipo === "picareta") {
+        // dolabra romana: cabo de madeira com uma ponta de picareta de um lado e uma enxada chata do outro
+        const cabo = pbr(scene, "cabo", "#5b3d22", { rug: 0.85 }), ferro = pbr(scene, "ferro", "#4a4d51", { metal: 0.4, rug: 0.5 });
+        cil("_cabo", cabo, 0.036, 1.0, 0, 0.47, 0, 0.032, 6);
+        const ponta = BABYLON.MeshBuilder.CreateCylinder(nome + "_ponta", { diameterTop: 0.01, diameterBottom: 0.055, height: 0.3, tessellation: 5 }, scene);
+        ponta.material = ferro; ponta.parent = raiz; ponta.rotation.z = -Math.PI / 2; ponta.position = V(-0.17, 0.92, 0); partes.push(ponta);
+        caixa("_enxada", ferro, 0.17, 0.12, 0.022, 0.1, 0.9, 0, -0.18);
+        caixa("_olho", ferro, 0.06, 0.07, 0.06, 0, 0.93, 0);
+    } else if (tipo === "macete") {
+        // maço de madeira da estepe: cabo curto e cabeça cilíndrica de tronco, para cravar as varas da ger
+        const cabo = pbr(scene, "cabo", "#6a4a2a", { rug: 0.85 }), tronco = pbr(scene, "tronco", "#8a6a42", { rug: 0.9 }), couro = pbr(scene, "couro", "#3b2a1a", { rug: 0.9 });
+        cil("_cabo", cabo, 0.034, 0.85, 0, 0.4, 0, 0.03, 6);
+        const cab = cil("_cabeca", tronco, 0.17, 0.26, 0, 0.88, 0, 0.17, 9); cab.rotation.z = Math.PI / 2;
+        cil("_tira", couro, 0.18, 0.03, 0, 0.88, 0, 0.18, 9).rotation.z = Math.PI / 2;
+    } else if (tipo === "soquete") {
+        // soquete de terra batida (hangtu): vara comprida e uma cabeça de madeira pesada e chata, usada entre as formas de tábua
+        const vara = pbr(scene, "vara", "#7d5a35", { rug: 0.85 }), pesada = pbr(scene, "pesada", "#6b6258", { rug: 0.95 }), corda = pbr(scene, "corda", "#b79b6a", { rug: 0.95 });
+        cil("_vara", vara, 0.04, 1.15, 0, 0.57, 0, 0.035, 6);
+        cil("_cabeca", pesada, 0.2, 0.17, 0, 0.08, 0, 0.14, 8);
+        for (const y of [0.18, 0.26]) cil("_amarra" + y, corda, 0.07, 0.03, 0, y, 0, 0.07, 7);
+    } else if (tipo === "rolo_pergaminho") {
+        // rolo de escrita: pergaminho enrolado em duas varetas (Roma, Mongólia) ou tabuinhas de bambu amarradas (China)
+        const bambu = !!op.bambu;
+        const papel = pbr(scene, "pergaminho", op.cor ?? "#e6dcc0", { rug: 1 }), vareta = pbr(scene, "vareta", "#6b4423", { rug: 0.8 }), fita = pbr(scene, "fita", "#8a3b2c", { rug: 0.9 });
+        cil("_rolo", papel, 0.1, 0.7, 0, 0.5, 0, 0.1, 10);
+        for (const y of [0.12, 0.88]) cil("_vareta" + y, vareta, 0.04, 0.05, 0, y, 0, 0.04, 6);
+        cil("_fita", fita, 0.108, 0.06, 0, 0.5, 0, 0.108, 10);
+        if (bambu) for (let i = 0; i < 5; i++) caixa("_tabua" + i, papel, 0.018, 0.7, 0.01, (i - 2) * 0.026, 0.5, 0.055);
     } else if (tipo === "scutum") {
         // escudo retangular e curvo, com umbo de bronze, friso claro e uma tira de metal no meio: o "scutum" da legião
         const pano = pbr(scene, "escudo", "#808080", { rug: 0.7, dupla: true }), metal = pbr(scene, "ferro", "#b58d3e", { metal: 0.45, rug: 0.4 }), borda = pbr(scene, "borda", "#e2d6b8", { rug: 0.8 });
@@ -835,6 +933,13 @@ export async function montarMolde(scene, pasta, tipo) {
     const anim = await carregarAnimacoes(scene, pasta);
     const corpo = await BABYLON.SceneLoader.LoadAssetContainerAsync(pasta, t.roupa, scene);
     renomearMateriais(corpo, "roupa", corpo.meshes);
+    if (t.tirarChapeu) {
+        // o camponês vem com um chapéu de palha moldado na cabeça (materiais Beige e Red): tira, para cada povo usar o seu
+        for (const m of corpo.meshes.filter(m => m.name.startsWith("Farmer_Head") && /roupa:(Beige|Red)$/.test(m.material?.name ?? ""))) {
+            corpo.meshes.splice(corpo.meshes.indexOf(m), 1);
+            m.dispose();
+        }
+    }
     const cabecas = [];
     for (const c of t.cabecas) {
         if (!c.endsWith(".glb")) { cabecas.push(...corpo.meshes.filter(m => m.name.startsWith(c))); continue; }
@@ -927,7 +1032,7 @@ export async function montarMolde(scene, pasta, tipo) {
     for (const [lado, m] of Object.entries(t.maos)) {
         if (m.apoio) continue;
         const nome = (m.arq ?? m.proc).replace(".glb", "") + "." + lado;
-        const { suporte, raiz: r } = m.proc ? itemProc(scene, m.proc, nome, corpo) : await carregarItem(scene, pasta, m.arq, nome, corpo);
+        const { suporte, raiz: r } = m.proc ? itemProc(scene, m.proc, nome, corpo, m) : await carregarItem(scene, pasta, m.arq, nome, corpo);
         const { min, max } = r.getHierarchyBoundingVectors(true);
         const maior = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
         const k = m.tam / maior;
@@ -975,7 +1080,12 @@ export async function montarMolde(scene, pasta, tipo) {
         for (const m of [saco, rolo, panela]) { corpo.meshes.push(m); corpo.materials.push(m.material); }
         corpo.transformNodes.push(suporte);
     }
-    if (t.elmo) {
+    for (const c of t.cargas ?? []) {
+        const [nomeCarga, op] = Array.isArray(c) ? c : [c, {}];
+        CARGAS[nomeCarga]({ scene, nos, pos, direita, cima, frente, corpo, escala: op.escala ?? 1.3 }, op);
+    }
+    if (t.elmo || t.cabeca) {
+        const cfg = t.elmo ?? ELMO_PADRAO;
         // um elmo sob medida para cada cabeça: medimos olhos, sobrancelhas, nariz e orelhas dela
         corpo.skeletons[0].prepare(true); // ossos já na pose
         const osso = nos.get("Head");
@@ -990,6 +1100,19 @@ export async function montarMolde(scene, pasta, tipo) {
         const min = (a, f = x => x) => a.reduce((r, x) => Math.min(r, f(x)), Infinity);
         const max = (a, f = x => x) => a.reduce((r, x) => Math.max(r, f(x)), -Infinity);
         for (const [nomeBase, malhas] of porCabeca) {
+            // o camponês tem o cabelo no mesmo material das sobrancelhas (e o crânio aberto por baixo dele): as sobrancelhas são só a parte baixa
+            let corteSobr = Infinity;
+            if (t.tirarChapeu) {
+                const uDe = m => {
+                    m.computeWorldMatrix(true);
+                    const d = m.getPositionData(true), w = m.getWorldMatrix(), r = new Float32Array(d.length / 3);
+                    for (let k = 0; k < d.length; k += 3) r[k / 3] = BABYLON.Vector3.Dot(BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w), mundoParaCabeca), eixoL);
+                    return r;
+                };
+                const topo = re => malhas.filter(m => re.test(m.material?.name ?? "")).reduce((r, m) => uDe(m).reduce((q, x) => Math.max(q, x), r), -Infinity);
+                const topoOlho = topo(/roupa:Eye$/);
+                corteSobr = topoOlho + (topo(/roupa:Skin$/) - topoOlho) * 0.45;
+            }
             // vértices da cabeça (já deformados pela pose) no referencial do osso: l = lado, u = altura, f = frente
             const grupo = { todos: [] };
             for (const m of malhas) {
@@ -998,14 +1121,16 @@ export async function montarMolde(scene, pasta, tipo) {
                 if (!d) continue;
                 const w = m.getWorldMatrix();
                 const mat = (m.material?.name ?? "").replace(/^.*:/, "");
+                const usados = new Set(m.getIndices());   // vértices que ainda aparecem (o corte do cabelo do camponês deixa vértices soltos)
                 for (let k = 0; k < d.length; k += 3) {
+                    if (!usados.has(k / 3)) continue;
                     const q = BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.TransformCoordinates(V(d[k], d[k + 1], d[k + 2]), w), mundoParaCabeca);
                     const p = { l: BABYLON.Vector3.Dot(q, latL), u: BABYLON.Vector3.Dot(q, eixoL), f: BABYLON.Vector3.Dot(q, fzL) };
-                    grupo.todos.push(p);
+                    if (!(t.escondeCabelo && /^Hair$/.test(mat) && !t.tirarChapeu)) grupo.todos.push(p);
                     (grupo[mat] ??= []).push(p);
                 }
             }
-            const todos = grupo.todos, pele = grupo.Skin ?? todos, olhos = grupo.Eye ?? [], sobr = grupo.Eyebrows ?? [];
+            const todos = grupo.todos, pele = grupo.Skin ?? todos, olhos = grupo.Eye ?? [], sobr = (grupo.Eyebrows ?? []).filter(p => p.u < corteSobr);
             const alt = max(pele, p => p.u) - min(pele, p => p.u);               // altura da cabeça
             const e = alt * 0.03;                                                // espessura do metal
             const topoU = max(todos, p => p.u);
@@ -1014,7 +1139,7 @@ export async function montarMolde(scene, pasta, tipo) {
             const olhoBaixo = olhos.length ? min(olhos, p => p.u) : sobrU - 0.08 * alt;
             const olhoFrente = olhos.length ? min(olhos, p => p.f) : max(pele, p => p.f) - 0.05 * alt;
             const centroL = olhos.length ? (min(olhos, p => p.l) + max(olhos, p => p.l)) / 2 : (min(pele, p => p.l) + max(pele, p => p.l)) / 2;
-            const aroU = sobrU + t.elmo.testa * alt;
+            const aroU = sobrU + cfg.testa * alt;
             // largura e fundura do crânio (cabelo incluído) acima do aro; percentis, para um rabo de cavalo não esticar o elmo
             const acima = todos.filter(p => p.u > aroU - 0.03 * alt);
             const perc = (a, q) => { const v = a.slice().sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))]; };
@@ -1034,11 +1159,11 @@ export async function montarMolde(scene, pasta, tipo) {
             const raio = ([nx, ny, nz]) => {
                 let m = 1;
                 for (const v of alvo) if (v.r > m && v.x * nx + v.y * ny + v.z * nz > cosMax) m = v.r;
-                return m * t.elmo.folga;
+                return m * cfg.folga;
             };
             const frenteDoAro = raio([0, 0, 1]) * fundura / 2;
             // cabelo na altura da aba da nuca (do aro para baixo): quanto ele se afasta do centro em cada direção
-            const nucaAlt = t.elmo.nuca * alt;
+            const nucaAlt = cfg.nuca * alt;
             const baixo = todos.filter(p => p.f >= f0 && p.u <= aroU + 0.01 * alt && p.u >= aroU - nucaAlt * 1.2).map(p => {
                 const x = (p.l - cL) / (largura / 2), z = (p.f - cF) / (fundura / 2);
                 return { az: Math.atan2(x, z), r: Math.hypot(x, z), y: p.u - aroU };
@@ -1049,7 +1174,7 @@ export async function montarMolde(scene, pasta, tipo) {
                     let d = Math.abs(v.az - az); if (d > Math.PI) d = 2 * Math.PI - d;
                     if (d < 0.22 && Math.abs(v.y - y) < 0.3 * h && v.r > m) m = v.r;
                 }
-                return m * t.elmo.folga;
+                return m * cfg.folga;
             };
             // nasal: reta do aro (testa) até a ponta do nariz, por cima do contorno do rosto
             const meioFace = pele.filter(p => Math.abs(p.l - centroL) < 0.07 * alt);
@@ -1057,7 +1182,7 @@ export async function montarMolde(scene, pasta, tipo) {
             const ponta = narizPts.reduce((r, p) => (!r || p.f > r.f ? p : r), null) ?? { u: olhoBaixo - 0.1 * alt, f: olhoFrente };
             const nasal = [V(centroL - cL, 0.01 * alt, frenteDoAro), V(centroL - cL, ponta.u - aroU, ponta.f - cF + e * 1.2)];
             // bochecheiras: ao lado das orelhas, atrás dos olhos, até a altura da boca
-            const baixoCara = olhoBaixo - t.elmo.bochecha * alt;
+            const baixoCara = olhoBaixo - cfg.bochecha * alt;
             const zIni = min(pele, p => p.f), zFim = olhoFrente - 0.05 * alt;
             const zMeio = (zIni + zFim) / 2 + 0.06 * alt, comp = (zFim - zIni) * 0.4;
             const bochechas = [-1, 1].map(lado => {
@@ -1065,12 +1190,22 @@ export async function montarMolde(scene, pasta, tipo) {
                 const lado0 = lat.length ? max(lat, p => Math.abs(p.l - centroL)) : (largura / 2);
                 return { x: centroL - cL + lado * (lado0 + e * 0.5), alto: aroU - baixoCara, comp, z: zMeio - cF };
             });
-            const medidas = { largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt, estilo: t.elmo.estilo };
-            const suporte = ["tricornio", "morriao", "capacete_ferro", "capacete_moderno"].includes(t.elmo.estilo) ? chapeu(scene, corpo, "elmo@" + nomeBase, medidas)
-                : elmoAberto(scene, corpo, "elmo@" + nomeBase, medidas);
-            suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
-            suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));
-            suporte.parent = osso;
+            const medidas = { largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt, estilo: cfg.estilo };
+            const colocar = suporte => {
+                suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
+                suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));
+                suporte.parent = osso;
+            };
+            if (t.elmo) colocar(["tricornio", "morriao", "capacete_ferro", "capacete_moderno"].includes(cfg.estilo) ? chapeu(scene, corpo, "elmo@" + nomeBase, medidas)
+                : elmoAberto(scene, corpo, "elmo@" + nomeBase, medidas));
+            // cabelo, chapéu e barba de cada povo: feitos sob medida para a cabeça (ver tropas-povos.js)
+            for (const nomePeca of t.cabeca ?? []) {
+                const { suporte, partes, mats } = CABECA[nomePeca](scene, medidas, "cab@" + nomeBase);
+                partes.forEach((p, k) => { p.name = `cab@${nomeBase}|${nomePeca}${k}`; corpo.meshes.push(p); });
+                corpo.materials.push(...mats);
+                corpo.transformNodes.push(suporte);
+                colocar(suporte);
+            }
         }
     }
     if (!grupos["Sword_Idle"]) pegada.dispose();
@@ -1090,7 +1225,7 @@ export async function montarMolde(scene, pasta, tipo) {
     corpo.metadata = {
         tipo, escala: ALTURA / Math.max(0.01, max.y - min.y), quantos: t.quantos, poses: t.poses,
         tinta: t.tinta, emissivo: t.emissivo, cabecas: [...new Set(cabecas.map(c => c.name.replace(/_primitive\d+$/, "")))],
-        semElmo: t.elmo?.semElmo ?? [], povo: t.povo ?? null, papel: papelDe(tipo),
+        semElmo: t.elmo?.semElmo ?? [], escondeCabelo: !!t.escondeCabelo, povo: t.povo ?? null, papel: papelDe(tipo),
     };
     return corpo;
 }
@@ -1145,7 +1280,7 @@ function curvarPessoa(scene, inst, corpoPapel, no) {
  * Cada pessoa tem um rosto e um tom de pele um pouco diferentes.
  */
 export function criarTropa(scene, molde, nome, corHex, semente = 1) {
-    const { escala, quantos, poses, tinta, cabecas, semElmo, povo, papel } = molde.metadata;
+    const { escala, quantos, poses, tinta, cabecas, semElmo, povo, papel, escondeCabelo } = molde.metadata;
     const corpoPapel = PAPEIS[papel] ?? PAPEIS.guerreiro, dadosPovo = povo ? POVOS[povo] : null;
     const raiz = new BABYLON.TransformNode(nome, scene);
     const corReino = BABYLON.Color3.FromHexString(corHex);
@@ -1175,8 +1310,12 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
                 const dono = m.name.split("elmo@")[1];
                 m.setEnabled(!!cabeca && dono.startsWith(cabeca) && !semElmo.includes(cabeca));
             }
+            // peças de cabelo/chapéu/barba do povo: só as feitas para a cabeça desta pessoa
+            if (m.name.includes("cab@")) m.setEnabled(!!cabeca && m.name.split("cab@")[1].split("|")[0].startsWith(cabeca));
             const mat = m.material;
             if (!mat) continue;
+            // o cabelo do modelo some quando o povo tem o seu próprio penteado
+            if (escondeCabelo && /(^|:)Hair$/.test(mat.name.replace(/^.*?_\d+_/, "")) && !m.name.includes("cab@")) m.setEnabled(false);
             const nomeMat = mat.name.replace(/^.*?_\d+_/, "").replace(/^.*?(roupa:|escudo:|espada:|taco:|martelo:|elmo:|proc:|escudo-redondo:|escudo-heater:|gladio:|lanca:)/, "$1");
             if (tinta[nomeMat]) mat.albedoColor = corDe(tinta[nomeMat], corReino).toLinearSpace();
             if (molde.metadata.emissivo?.[nomeMat]) mat.emissiveColor = BABYLON.Color3.FromHexString(molde.metadata.emissivo[nomeMat]).toLinearSpace();
@@ -1187,7 +1326,7 @@ export function criarTropa(scene, molde, nome, corHex, semente = 1) {
                 } else mat.albedoColor = mat.albedoColor.scale(pele);
                 mat._peleFeita = true;
             }
-            if (dadosPovo && /(^|:)(Hair|Eyebrows)$/.test(nomeMat) && !mat._cabeloFeito) {
+            if (dadosPovo && /(^|:)(Hair|Eyebrows|cabelo)$/.test(nomeMat) && !mat._cabeloFeito) {
                 mat.albedoColor = BABYLON.Color3.FromHexString(dadosPovo.cabelo[(i + semente) % dadosPovo.cabelo.length]).toLinearSpace();
                 mat._cabeloFeito = true;
             }
