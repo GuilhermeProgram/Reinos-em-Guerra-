@@ -28,48 +28,99 @@ public class ErasTests
     }
 
     [Fact]
-    public void Mundo_muda_de_era_a_cada_20_turnos_e_para_na_ultima()
+    public void Mundo_muda_de_era_a_cada_15_turnos_e_para_na_ultima()
     {
         var p = Partida.Nova(2026);
         Assert.Equal(Era.Pedra, p.EraDaPartida);
 
-        Passar(p, 19); // turno 20 ainda é a primeira era
-        Assert.Equal(20, p.Turno);
+        Passar(p, 14); // turno 15 ainda é a primeira era
+        Assert.Equal(15, p.Turno);
         Assert.Equal(Era.Pedra, p.EraDaPartida);
 
-        p.PassarTurno(); // turno 21
-        Assert.Equal(Era.Antiga, p.EraDaPartida);
-        Assert.Contains(p.EventosDoTurno, e => e.Contains("Era Antiga"));
+        p.PassarTurno(); // turno 16
+        Assert.Equal(Era.Cobre, p.EraDaPartida);
+        Assert.Contains(p.EventosDoTurno, e => e.Contains("Era do Cobre"));
 
-        Passar(p, 60); // turno 81: quinta era
-        Assert.Equal(Era.Futuro, p.EraDaPartida);
+        Passar(p, 105); // turno 121: nona era
+        Assert.Equal(Era.Atomica, p.EraDaPartida);
 
-        Passar(p, 200); // depois disso a era não passa de Futuro
-        Assert.Equal(Era.Futuro, p.EraDaPartida);
+        Passar(p, 200); // depois disso a era não passa da Atômica
+        Assert.Equal(Era.Atomica, p.EraDaPartida);
     }
 
     [Fact]
-    public void Tecnologia_comeca_na_pedra_e_so_sobe_pesquisando_na_zona()
+    public void Tecnologia_comeca_na_pedra_e_so_sobe_com_tres_descobertas_da_era()
     {
         var p = Rica();
-        Passar(p, 25); // o mundo já está na Era Antiga...
-        Assert.Equal(Era.Antiga, p.EraDaPartida);
+        Passar(p, 20); // o mundo já está na Era do Cobre...
+        Assert.Equal(Era.Cobre, p.EraDaPartida);
         Assert.Equal(Era.Pedra, p.Tecnologia); // ...mas o jogador ainda não pesquisou nada
         Assert.Equal("Batedor", p.TropaAtual.Nome);
 
         var c = CientistaNaZona(p);
-        Assert.True(p.Pesquisar(c));
+        var d1 = Arvore.De(Ramo.Navegacao, Era.Pedra);
+        Assert.True(p.Pesquisar(c, d1));
         Assert.True(c.Ocupada);
-        Assert.Equal(Era.Antiga, p.PesquisaEmAndamento);
-        Assert.Equal(Era.Pedra, p.Tecnologia); // ainda não terminou
+        Assert.Equal(d1, p.PesquisaEmAndamento);
+        Assert.False(p.JaDescobriu(d1)); // ainda não terminou
 
-        Passar(p, Custos.TurnosDePesquisa(Era.Antiga));
-        Assert.Equal(Era.Antiga, p.Tecnologia);
+        Passar(p, d1.Turnos);
+        Assert.True(p.JaDescobriu(d1));
         Assert.Null(p.PesquisaEmAndamento);
-        Assert.Equal("Lanceiro", p.TropaAtual.Nome);
-        Assert.Contains(p.EventosDoTurno, e => e.Contains("Pesquisa concluída"));
+        Assert.Contains(p.EventosDoTurno, e => e.Contains("Descoberta: Tronco oco"));
+        Assert.Equal(Era.Pedra, p.Tecnologia); // falta chegar a 3
         Assert.Contains(p.Unidades, u => u.Id == c.Id); // o cientista continua no jogo
         Assert.False(c.Ocupada);
+
+        foreach (var ramo in new[] { Ramo.Agricultura, Ramo.Guerra })
+        {
+            var d = Arvore.De(ramo, Era.Pedra);
+            Assert.True(p.Pesquisar(c, d));
+            Passar(p, d.Turnos);
+        }
+        Assert.Equal(Era.Cobre, p.Tecnologia);
+        Assert.Equal("Machadeiro", p.TropaAtual.Nome);
+        Assert.Contains(p.EventosDoTurno, e => e.Contains("Era do Cobre"));
+    }
+
+    [Fact]
+    public void Jogador_escolhe_o_ramo_e_so_o_escolhido_da_o_bonus()
+    {
+        var p = Rica();
+        var c = CientistaNaZona(p);
+        var visao = p.Bonus.Visao;
+        var nav = Arvore.De(Ramo.Navegacao, Era.Pedra);
+        Assert.True(p.Pesquisar(c, nav));
+        Passar(p, nav.Turnos);
+        Assert.Equal(nav.Bonus, p.Bonus);
+        Assert.Equal(visao + nav.Bonus.Visao, p.Bonus.Visao);
+
+        var agr = Arvore.De(Ramo.Agricultura, Era.Pedra);
+        var comida = p.RendaPorTurno().Comida;
+        Assert.True(p.Pesquisar(c, agr));
+        Passar(p, agr.Turnos);
+        Assert.Equal(1, p.Bonus.Comida);
+        Assert.True(p.RendaPorTurno().Comida >= comida + 1);
+    }
+
+    [Fact]
+    public void Descoberta_de_era_a_frente_fica_bloqueada()
+    {
+        var p = Rica();
+        Passar(p, 20);
+        var c = CientistaNaZona(p);
+        var futura = Arvore.De(Ramo.Guerra, Era.Cobre);
+        Assert.Contains("Descubra 3 tecnologias", p.PorQueNaoPesquisa(c, futura));
+        Assert.False(p.Pesquisar(c, futura));
+    }
+
+    [Fact]
+    public void Arvore_tem_seis_ramos_em_nove_eras()
+    {
+        Assert.Equal(54, Arvore.Todas.Count);
+        Assert.Equal(54, Arvore.Todas.Select(d => d.Id).Distinct().Count());
+        Assert.All(Enum.GetValues<Era>(), e => Assert.Equal(6, Arvore.DaEra(e).Count()));
+        Assert.All(Arvore.Todas, d => Assert.False(string.IsNullOrWhiteSpace(d.Bonus.Texto())));
     }
 
     [Fact]
@@ -77,16 +128,24 @@ public class ErasTests
     {
         var p = Rica();
         var c = CientistaNaZona(p);
-        Assert.Contains("mundo ainda não chegou", p.PorQueNaoPesquisa(c));
-        Assert.False(p.Pesquisar(c));
+        foreach (var ramo in new[] { Ramo.Navegacao, Ramo.Agricultura, Ramo.Guerra })
+        {
+            var d = Arvore.De(ramo, Era.Pedra);
+            Assert.True(p.Pesquisar(c, d));
+            Passar(p, d.Turnos);
+        }
+        // três descobertas feitas, mas o mundo ainda está na Pedra
+        Assert.Equal(Era.Pedra, p.EraDaPartida);
         Assert.Equal(Era.Pedra, p.Tecnologia);
+        Passar(p, 15);
+        Assert.Equal(Era.Cobre, p.Tecnologia); // quando o mundo chega, a tecnologia sobe junto
     }
 
     [Fact]
     public void Pesquisar_custa_ouro_pago_ao_comecar()
     {
         var p = Rica();
-        Passar(p, 20);
+        Passar(p, 15);
         var c = CientistaNaZona(p);
         p.Tesouro.TentarGastar(p.Tesouro.Saldo); // zera o ouro acumulado
         Assert.Contains("Faltam", p.PorQueNaoPesquisa(c));
@@ -94,14 +153,14 @@ public class ErasTests
         p.Tesouro.Receber(new Recursos(Ouro: 500, Comida: 0));
         var antes = p.Tesouro.Saldo.Ouro;
         Assert.True(p.Pesquisar(c));
-        Assert.Equal(antes - Custos.Pesquisa(Era.Antiga).Ouro, p.Tesouro.Saldo.Ouro);
+        Assert.Equal(antes - Custos.Pesquisa(Era.Pedra).Ouro, p.Tesouro.Saldo.Ouro);
     }
 
     [Fact]
     public void Cientista_so_pesquisa_na_zona_e_so_ele_pesquisa()
     {
         var p = Rica();
-        Passar(p, 20);
+        Passar(p, 15);
         Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
         Passar(p, 2);
         var c = p.Unidades.Single(u => u.Tipo == TipoDeUnidade.Cientista);
@@ -114,7 +173,7 @@ public class ErasTests
     public void Uma_pesquisa_por_vez()
     {
         var p = Rica();
-        Passar(p, 20);
+        Passar(p, 15);
         var a = CientistaNaZona(p);
         Assert.True(p.Recrutar(TipoDeUnidade.Cientista));
         Passar(p, 2);
@@ -171,7 +230,7 @@ public class ErasTests
     public void Aviso_quando_o_mundo_anda_mais_rapido_que_a_tecnologia()
     {
         var p = Partida.Nova(2026);
-        Passar(p, 20);
+        Passar(p, 15);
         Assert.Contains(p.EventosDoTurno, e => e.Contains("pesquise"));
     }
 
@@ -179,8 +238,8 @@ public class ErasTests
     public void Castelo_treina_a_tropa_da_tecnologia_do_jogador_nao_a_do_mundo()
     {
         var p = Rica();
-        Passar(p, 45); // mundo na Medieval, jogador na Pedra
-        Assert.Equal(Era.Medieval, p.EraDaPartida);
+        Passar(p, 35); // mundo no Bronze, jogador na Pedra
+        Assert.Equal(Era.Bronze, p.EraDaPartida);
 
         Assert.True(p.Recrutar(TipoDeUnidade.Guerreiro));
         Passar(p, 2);
@@ -191,7 +250,7 @@ public class ErasTests
     public void Guerreiro_evolui_uma_tropa_por_era_com_mais_vida_e_custo()
     {
         var linha = LinhaDoGuerreiro.Do(null);
-        Assert.Equal(["Batedor", "Lanceiro", "Espadachim", "Mosqueteiro", "Fuzileiro"], linha.Select(t => t.Nome));
+        Assert.Equal(["Batedor", "Machadeiro", "Lanceiro", "Espadachim", "Mercenário", "Homem de armas", "Mosqueteiro", "Fuzileiro", "Soldado"], linha.Select(t => t.Nome));
         Assert.Equal(linha.Select(t => t.Era), Enum.GetValues<Era>());
         for (var i = 1; i < linha.Count; i++)
         {
@@ -203,25 +262,31 @@ public class ErasTests
     [Fact]
     public void Reino_tem_tropa_exclusiva_so_nas_eras_dele()
     {
-        Assert.Equal("Legionário", LinhaDoGuerreiro.Para(Era.Antiga, ImperadorId.JulioCesar).Nome);
-        Assert.Equal("Besteiro", LinhaDoGuerreiro.Para(Era.Antiga, ImperadorId.QinShiHuang).Nome);
-        Assert.Equal("Arqueiro montado", LinhaDoGuerreiro.Para(Era.Medieval, ImperadorId.GengisKhan).Nome);
+        Assert.Equal("Legionário", LinhaDoGuerreiro.Para(Era.Ferro, ImperadorId.JulioCesar).Nome);
+        Assert.Equal("Besteiro", LinhaDoGuerreiro.Para(Era.Ferro, ImperadorId.QinShiHuang).Nome);
+        Assert.Equal("Arqueiro montado", LinhaDoGuerreiro.Para(Era.Aco, ImperadorId.GengisKhan).Nome);
 
         // nas outras eras (e para quem não tem exclusiva) vale a tropa comum
-        Assert.Equal("Lanceiro", LinhaDoGuerreiro.Para(Era.Antiga, ImperadorId.GengisKhan).Nome);
-        Assert.Equal("Espadachim", LinhaDoGuerreiro.Para(Era.Medieval, ImperadorId.JulioCesar).Nome);
-        Assert.Equal("Lanceiro", LinhaDoGuerreiro.Para(Era.Antiga).Nome);
+        Assert.Equal("Espadachim", LinhaDoGuerreiro.Para(Era.Ferro, ImperadorId.GengisKhan).Nome);
+        Assert.Equal("Homem de armas", LinhaDoGuerreiro.Para(Era.Aco, ImperadorId.JulioCesar).Nome);
+        Assert.Equal("Espadachim", LinhaDoGuerreiro.Para(Era.Ferro).Nome);
         Assert.All(LinhaDoGuerreiro.Do(ImperadorId.JulioCesar), t => Assert.Equal(t.Era, LinhaDoGuerreiro.Do(ImperadorId.JulioCesar)[(int)t.Era].Era));
     }
 
     [Fact]
-    public void Partida_de_roma_treina_legionario_na_era_antiga()
+    public void Partida_de_roma_treina_legionario_na_era_do_ferro()
     {
         var p = Rica(ImperadorId.JulioCesar);
-        Passar(p, 20);
+        Passar(p, 15 * 3); // o mundo chega ao Ferro (turno 46)
         var c = CientistaNaZona(p);
-        Assert.True(p.Pesquisar(c));
-        Passar(p, Custos.TurnosDePesquisa(Era.Antiga));
+        for (var era = Era.Pedra; era < Era.Ferro; era++)
+            foreach (var ramo in new[] { Ramo.Agricultura, Ramo.Comercio, Ramo.Guerra })
+            {
+                var d = Arvore.De(ramo, era);
+                Assert.True(p.Pesquisar(c, d), p.PorQueNaoPesquisa(c, d));
+                Passar(p, d.Turnos);
+            }
+        Assert.Equal(Era.Ferro, p.Tecnologia);
         Assert.Equal("Legionário", p.TropaAtual.Nome);
         Assert.True(p.TropaAtual.EhExclusiva);
     }

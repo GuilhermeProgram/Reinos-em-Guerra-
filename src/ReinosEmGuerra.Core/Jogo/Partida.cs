@@ -52,10 +52,39 @@ public sealed class Partida
     /// A era do mundo: avança sozinha com os turnos (<see cref="Custos.TurnosPorEra"/> por era),
     /// quer o jogador tenha pesquisado ou não.
     /// </summary>
-    public Era EraDaPartida => (Era)Math.Min((Turno - 1) / Custos.TurnosPorEra, (int)Era.Futuro);
+    public Era EraDaPartida => (Era)Math.Min((Turno - 1) / Custos.TurnosPorEra, (int)Era.Atomica);
 
     /// <summary>A era da tecnologia do jogador: só sobe quando ele pesquisa, e nunca passa da era do mundo.</summary>
-    public Era Tecnologia { get; private set; } = Era.Pedra;
+    public Era Tecnologia
+    {
+        get
+        {
+            var era = Era.Pedra;
+            while (era.Proxima() is { } prox && prox <= EraDaPartida && DescobertasDaEra(era) >= Custos.PesquisasPorEra) era = prox;
+            return era;
+        }
+    }
+
+    private readonly HashSet<string> _descobertas = [];
+    private Descoberta? _pesquisando;
+
+    /// <summary>As descobertas que o reino já fez.</summary>
+    public IReadOnlyCollection<string> Descobertas => _descobertas;
+
+    public bool JaDescobriu(Descoberta d) => _descobertas.Contains(d.Id);
+
+    /// <summary>Quantas descobertas desta era o reino já tem.</summary>
+    public int DescobertasDaEra(Era era) => Arvore.DaEra(era).Count(JaDescobriu);
+
+    /// <summary>A soma dos bônus de tudo o que o reino descobriu.</summary>
+    public Bonus Bonus => Arvore.Todas.Where(JaDescobriu).Aggregate(new Bonus(), (soma, d) => soma + d.Bonus);
+
+    /// <summary>O preço de evoluir a capital para este nível, já com o desconto da Construção.</summary>
+    public Recursos CustoDeEvoluir(NivelDaVila nivel)
+    {
+        var base_ = nivel.CustoDaObra();
+        return new Recursos(Ouro: base_.Ouro * (100 - Math.Min(50, Bonus.DescontoDaCapital)) / 100, Comida: base_.Comida);
+    }
 
     /// <summary>A tropa que o castelo treina agora (a da tecnologia do jogador, com a exclusiva do reino se houver).</summary>
     /// <summary>
@@ -75,8 +104,7 @@ public sealed class Partida
     public Tropa TropaAtual => LinhaDoGuerreiro.Para(Tecnologia, _reino);
 
     /// <summary>A tecnologia que o cientista está descobrindo agora (nula = nenhuma pesquisa em andamento).</summary>
-    public Era? PesquisaEmAndamento =>
-        _unidades.Any(u => u.Tarefa?.Tipo == TipoDeTarefa.Pesquisar) ? Tecnologia.Proxima() : null;
+    public Descoberta? PesquisaEmAndamento => _pesquisando;
 
     // ---------------- Aventuras ----------------
 
@@ -122,27 +150,41 @@ public sealed class Partida
         if (candidatas.Count > 0) _zonas.Add(candidatas[0].Posicao);
     }
 
+    /// <summary>A descoberta que o jogo sugere quando o jogador não escolheu nenhuma: a primeira que falta na era atual.</summary>
+    public Descoberta? Sugestao => Arvore.DaEra(Tecnologia).FirstOrDefault(d => !JaDescobriu(d));
+
+    /// <summary>Por que esta descoberta não pode ser pesquisada agora (nulo = pode), sem olhar o cientista.</summary>
+    public string? PorQueNaoDescobre(Descoberta d)
+    {
+        if (JaDescobriu(d)) return "O reino já descobriu isso.";
+        if (_pesquisando is not null) return "Já há uma pesquisa em andamento.";
+        if (d.Era > Tecnologia)
+            return d.Era > EraDaPartida
+                ? $"O mundo ainda não chegou à {d.Era.Nome()}: não há o que descobrir."
+                : $"Descubra {Custos.PesquisasPorEra} tecnologias da {Tecnologia.Nome()} para chegar à {d.Era.Nome()} ({DescobertasDaEra(Tecnologia)} de {Custos.PesquisasPorEra}).";
+        if (!Tesouro.Saldo.PodePagar(d.Custo)) return $"Faltam {d.Custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        return null;
+    }
+
     /// <summary>Por que este cientista não pode começar a pesquisar agora (nulo = pode).</summary>
-    public string? PorQueNaoPesquisa(Unidade u)
+    public string? PorQueNaoPesquisa(Unidade u, Descoberta? d = null)
     {
         if (u.Tipo != TipoDeUnidade.Cientista) return "Só o cientista pesquisa.";
         if (u.Ocupada) return "O cientista já está trabalhando.";
         if (!_zonas.Contains(u.Posicao)) return "Leve o cientista até a zona de pesquisa.";
-        if (Tecnologia.Proxima() is not { } proxima) return "O reino já conhece todas as eras.";
-        if (PesquisaEmAndamento is not null) return "Já há uma pesquisa em andamento.";
-        if (proxima > EraDaPartida) return $"O mundo ainda não chegou à {proxima.Nome()}: não há o que descobrir.";
-        var custo = Custos.Pesquisa(proxima);
-        if (!Tesouro.Saldo.PodePagar(custo)) return $"Faltam {custo.Ouro - Tesouro.Saldo.Ouro} de ouro.";
-        return null;
+        d ??= Sugestao;
+        if (d is null) return "O reino já conhece tudo desta era.";
+        return PorQueNaoDescobre(d);
     }
 
-    /// <summary>Paga e começa a pesquisar: o cientista fica na zona alguns turnos e, no fim, o reino ganha a próxima era.</summary>
-    public bool Pesquisar(Unidade u)
+    /// <summary>Paga e começa a pesquisar a descoberta escolhida: o cientista fica na zona alguns turnos.</summary>
+    public bool Pesquisar(Unidade u, Descoberta? d = null)
     {
-        if (PorQueNaoPesquisa(u) is not null) return false;
-        var proxima = Tecnologia.Proxima()!.Value;
-        if (!Tesouro.TentarGastar(Custos.Pesquisa(proxima))) return false;
-        u.Tarefa = new Tarefa(TipoDeTarefa.Pesquisar, u.Posicao, Custos.TurnosDePesquisa(proxima));
+        d ??= Sugestao;
+        if (d is null || PorQueNaoPesquisa(u, d) is not null) return false;
+        if (!Tesouro.TentarGastar(d.Custo)) return false;
+        _pesquisando = d;
+        u.Tarefa = new Tarefa(TipoDeTarefa.Pesquisar, u.Posicao, d.Turnos);
         u.MovimentoRestante = 0;
         return true;
     }
@@ -350,10 +392,16 @@ public sealed class Partida
             else if (t.Tipo == TipoDeTarefa.FundarCidade) TerminarCidade(u, t.Onde);
             else if (t.Tipo == TipoDeTarefa.Pesquisar)
             {
-                if (Tecnologia.Proxima() is { } nova)
+                if (_pesquisando is { } d)
                 {
-                    Tecnologia = nova;
-                    _eventos.Add($"Pesquisa concluída! O reino agora conhece a {nova.Nome()}. Novos guerreiros: {TropaAtual.Nome}.");
+                    var antes = Tecnologia;
+                    _descobertas.Add(d.Id);
+                    _pesquisando = null;
+                    var b = d.Bonus.Texto();
+                    _eventos.Add($"Descoberta: {d.Nome} ({d.Ramo.NomeDoRamo()}){(b.Length > 0 ? ": " + b : "")}.");
+                    if (Tecnologia > antes) _eventos.Add($"O reino agora conhece a {Tecnologia.Nome()}. Novos guerreiros: {TropaAtual.Nome}.");
+                    else if (Tecnologia.Proxima() is { } prox && DescobertasDaEra(Tecnologia) >= Custos.PesquisasPorEra && prox > EraDaPartida)
+                        _eventos.Add($"Você já pode chegar à {prox.Nome()}, mas o mundo ainda não chegou lá.");
                 }
             }
             else TerminarExploracao(u, t.Onde);
@@ -368,6 +416,7 @@ public sealed class Partida
                 var vaga = Capital.Vizinhos().Prepend(Capital).FirstOrDefault(h => Mapa.Em(h) is { } c && c.Terreno.EhTerra()
                     && c.Terreno.CustoDeMovimento() <= 2 && UnidadeEm(h) is null, Capital);
                 var nova = new Unidade(_proximoId++, rec.Tipo, dono: 0, vaga, rec.Tropa);
+                if (nova.Tropa is not null) { nova.VidaExtra = Bonus.VidaDaTropa; nova.Vida = nova.VidaMaxima; }
                 _unidades.Add(nova);
                 _eventos.Add($"Um novo {nova.Nome.ToLowerInvariant()} saiu do castelo.");
             }
@@ -401,8 +450,8 @@ public sealed class Partida
         if (Nivel.Proximo() is not { } proximo) return "A capital já é um castelo.";
         if (_territorio.Count < proximo.TerritorioMinimo())
             return $"O reino precisa de {proximo.TerritorioMinimo()} hexágonos (tem {_territorio.Count}).";
-        if (!Tesouro.Saldo.PodePagar(proximo.CustoDaObra()))
-            return $"Faltam {proximo.CustoDaObra().Ouro - Tesouro.Saldo.Ouro} de ouro.";
+        if (!Tesouro.Saldo.PodePagar(CustoDeEvoluir(proximo)))
+            return $"Faltam {CustoDeEvoluir(proximo).Ouro - Tesouro.Saldo.Ouro} de ouro.";
         return null;
     }
 
@@ -411,7 +460,7 @@ public sealed class Partida
     {
         if (PorQueNaoEvolui() is not null) return false;
         var proximo = Nivel.Proximo()!.Value;
-        if (!Tesouro.TentarGastar(proximo.CustoDaObra())) return false;
+        if (!Tesouro.TentarGastar(CustoDeEvoluir(proximo))) return false;
         ObraAtual = new Obra(proximo, proximo.TurnosDeObra());
         return true;
     }
@@ -449,7 +498,8 @@ public sealed class Partida
 
     /// <summary>O que o território rende por turno.</summary>
     public Recursos RendaPorTurno() =>
-        _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t))
+        new Recursos(Ouro: Bonus.Ouro, Comida: Bonus.Comida)
+        + _territorio.Select(h => Mapa.Em(h)!.Terreno).Aggregate(Nivel.Renda(), (soma, t) => soma + Rende(t))
         + _casas.Where(c => c.Value == 0 && _territorio.Contains(c.Key))
                 .Aggregate(Recursos.Nenhum, (soma, c) => soma + _tipoDaObra.GetValueOrDefault(c.Key, TipoDeObra.Casa).Renda())
         + _cidades.Where(c => c.Value == 0)
@@ -528,8 +578,8 @@ public sealed class Partida
         _visiveis.Clear();
         foreach (var c in Mapa.Celulas)
             if (_territorio.Any(t => t.DistanciaAte(c.Posicao) <= AlcanceDaVisao)
-                || Capital.DistanciaAte(c.Posicao) <= Nivel.Visao()
-                || _unidades.Any(u => u.Dono == 0 && u.Posicao.DistanciaAte(c.Posicao) <= u.Visao))
+                || Capital.DistanciaAte(c.Posicao) <= Nivel.Visao() + Bonus.Visao
+                || _unidades.Any(u => u.Dono == 0 && u.Posicao.DistanciaAte(c.Posicao) <= u.Visao + Bonus.Visao))
                 _visiveis.Add(c.Posicao);
         _explorados.UnionWith(_visiveis);
     }

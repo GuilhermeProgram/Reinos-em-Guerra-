@@ -10,23 +10,31 @@ public class VisualDosPovosTests
         new(1, TipoDeUnidade.Guerreiro, 0, new Hexagono(0, 0), LinhaDoGuerreiro.Para(era));
 
     [Theory]
-    [InlineData(Era.Pedra, "Roma_Pedra")]
-    [InlineData(Era.Antiga, "Roma_Antiga")]
-    [InlineData(Era.Medieval, "Roma_Medieval")]
-    [InlineData(Era.Polvora, "Roma_Polvora")]
-    [InlineData(Era.Futuro, "Roma_Futuro")]
-    public void Roma_tem_um_desenho_proprio_em_cada_era(Era era, string esperado)
+    [InlineData(Era.Pedra)]
+    [InlineData(Era.Cobre)]
+    [InlineData(Era.Bronze)]
+    [InlineData(Era.Ferro)]
+    [InlineData(Era.Ouro)]
+    [InlineData(Era.Aco)]
+    [InlineData(Era.Polvora)]
+    [InlineData(Era.Industrial)]
+    [InlineData(Era.Atomica)]
+    public void Roma_tem_um_desenho_proprio_em_cada_era(Era era)
     {
         var p = Partida.Nova(1, ImperadorId.JulioCesar);
-        Assert.Equal(esperado, p.VisualDe(Guerreiro(era)));
+        Assert.Equal($"Roma_{era}", p.VisualDe(Guerreiro(era)));
     }
 
     [Theory]
     [InlineData(Era.Pedra, "Batedor")]
-    [InlineData(Era.Antiga, "Lanceiro")]
-    [InlineData(Era.Medieval, "Guerreiro")]
+    [InlineData(Era.Cobre, "Batedor")]
+    [InlineData(Era.Bronze, "Lanceiro")]
+    [InlineData(Era.Ferro, "Lanceiro")]
+    [InlineData(Era.Ouro, "Guerreiro")]
+    [InlineData(Era.Aco, "Guerreiro")]
     [InlineData(Era.Polvora, "Mosqueteiro")]
-    [InlineData(Era.Futuro, "Fuzileiro")]
+    [InlineData(Era.Industrial, "Fuzileiro")]
+    [InlineData(Era.Atomica, "Soldado")]
     public void Povo_sem_arte_propria_usa_o_desenho_generico_da_era(Era era, string esperado)
     {
         var p = Partida.Nova(1, ImperadorId.GengisKhan);

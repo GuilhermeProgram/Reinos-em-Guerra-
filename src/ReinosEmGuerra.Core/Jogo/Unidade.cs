@@ -48,13 +48,15 @@ public sealed class Unidade
     /// </summary>
     public string Visual => Tipo != TipoDeUnidade.Guerreiro ? Tipo.ToString() : VisualGenerico(Tropa!.Era);
 
+    /// <summary>Provisório para os povos sem arte própria: o desenho de uma era vale também para a vizinha (Cobre usa o da Pedra, Ferro o do Bronze, Aço o do Ouro).</summary>
     internal static string VisualGenerico(Era era) => era switch
     {
-        Era.Pedra => "Batedor",
-        Era.Antiga => "Lanceiro",
-        Era.Medieval => "Guerreiro",
+        Era.Pedra or Era.Cobre => "Batedor",
+        Era.Bronze or Era.Ferro => "Lanceiro",
+        Era.Ouro or Era.Aco => "Guerreiro",
         Era.Polvora => "Mosqueteiro",
-        _ => "Fuzileiro",
+        Era.Industrial => "Fuzileiro",
+        _ => "Soldado",
     };
 
     public int Dono { get; }
@@ -63,7 +65,10 @@ public sealed class Unidade
     public int MovimentoMaximo => 2;
     public int MovimentoRestante { get; internal set; }
 
-    public int VidaMaxima => Tropa?.Vida ?? (Tipo == TipoDeUnidade.Cientista ? 5 : Tipo == TipoDeUnidade.Colono ? 4 : 6);
+    /// <summary>Vida a mais que as descobertas do reino deram a esta tropa quando ela foi treinada.</summary>
+    internal int VidaExtra { get; set; }
+
+    public int VidaMaxima => (Tropa?.Vida ?? (Tipo == TipoDeUnidade.Cientista ? 5 : Tipo == TipoDeUnidade.Colono ? 4 : 6)) + VidaExtra;
     public int Vida { get; internal set; }
 
     /// <summary>Quantos hexágonos em volta a tropa enxerga (é ela quem explora o escuro).</summary>

@@ -801,11 +801,11 @@
    1440,
    6272
   ],
-  "roma_antiga_0": [
+  "roma_ferro_0": [
    1680,
    6272
   ],
-  "roma_medieval_0": [
+  "roma_aco_0": [
    0,
    6664
   ],
@@ -813,81 +813,121 @@
    240,
    6664
   ],
-  "roma_futuro_0": [
+  "roma_cobre_0": [
    480,
+   6664
+  ],
+  "roma_bronze_0": [
+   720,
+   6664
+  ],
+  "roma_ouro_0": [
+   960,
+   6664
+  ],
+  "roma_industrial_0": [
+   1200,
+   6664
+  ],
+  "roma_atomica_0": [
+   1440,
    6664
   ],
   "construtor_0": [
-   720,
+   1680,
    6664
   ],
   "mosqueteiro_0": [
-   960,
-   6664
+   0,
+   7056
   ],
   "fuzileiro_0": [
-   1200,
-   6664
+   240,
+   7056
+  ],
+  "soldado_0": [
+   480,
+   7056
   ],
   "cientista_0": [
-   1440,
-   6664
+   720,
+   7056
   ],
   "colono_0": [
-   1680,
-   6664
+   960,
+   7056
   ],
   "batedor_1": [
-   0,
+   1200,
    7056
   ],
   "guerreiro_1": [
-   240,
-   7056
-  ],
-  "lanceiro_1": [
-   480,
-   7056
-  ],
-  "roma_pedra_1": [
-   720,
-   7056
-  ],
-  "roma_antiga_1": [
-   960,
-   7056
-  ],
-  "roma_medieval_1": [
-   1200,
-   7056
-  ],
-  "roma_polvora_1": [
    1440,
    7056
   ],
-  "roma_futuro_1": [
+  "lanceiro_1": [
    1680,
    7056
   ],
-  "construtor_1": [
+  "roma_pedra_1": [
    0,
    7448
   ],
-  "mosqueteiro_1": [
+  "roma_ferro_1": [
    240,
    7448
   ],
-  "fuzileiro_1": [
+  "roma_aco_1": [
    480,
    7448
   ],
-  "cientista_1": [
+  "roma_polvora_1": [
    720,
    7448
   ],
-  "colono_1": [
+  "roma_cobre_1": [
    960,
    7448
+  ],
+  "roma_bronze_1": [
+   1200,
+   7448
+  ],
+  "roma_ouro_1": [
+   1440,
+   7448
+  ],
+  "roma_industrial_1": [
+   1680,
+   7448
+  ],
+  "roma_atomica_1": [
+   0,
+   7840
+  ],
+  "construtor_1": [
+   240,
+   7840
+  ],
+  "mosqueteiro_1": [
+   480,
+   7840
+  ],
+  "fuzileiro_1": [
+   720,
+   7840
+  ],
+  "soldado_1": [
+   960,
+   7840
+  ],
+  "cientista_1": [
+   1200,
+   7840
+  ],
+  "colono_1": [
+   1440,
+   7840
   ]
  }
 }

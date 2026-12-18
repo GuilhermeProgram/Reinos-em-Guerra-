@@ -63,7 +63,7 @@ export const TIPOS = {
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     // Antiga: legionário, túnica vermelha, lorica segmentata, elmo galea com crista, gládio e escudo retangular
-    Roma_Antiga: {
+    Roma_Ferro: {
         roupa: "roupa-pedra.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:LightBrown": "reino", "roupa:White": "#e2d6b8", "roupa:Red_Dark": "reino", "proc:escudo": "reino", "proc:crista": "reino", "gladio:Red": "#5c4528", "gladio:Gold": "#b58d3e", "gladio:Grey": "#b9bdc2" },
         maos: { R: { arq: "gladio.glb", tam: 0.78, pega: -0.36, frente: 0.5, cima: 0.85, guarda: GUARDA_ARMA },
@@ -73,7 +73,7 @@ export const TIPOS = {
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
     // Medieval: soldado bizantino (romano do Oriente): cota de escamas, capa e túnica longa na cor do reino, espada e escudo
-    Roma_Medieval: {
+    Roma_Aco: {
         roupa: "roupa-armadura.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
         tinta: { "roupa:Blue": "reino", "escudo-heater:LightWood": "reino", "escudo-heater:DarkWood": "reino-escuro", "proc:capa": "reino", "proc:tunica": "reino" },
         maos: { R: { arq: "espada.glb", tam: 0.95, pega: -0.4, frente: 0.45, cima: 0.9, guarda: GUARDA_ARMA },
@@ -91,16 +91,32 @@ export const TIPOS = {
         extras: ["calcoes", ["couraca", { estilo: "aco" }]],
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
-    // Futuro: legião de plasma: armadura tática, crista de luz e fuzil
-    Roma_Futuro: {
-        roupa: "roupa-swat.glb", cabecas: ["Swat_Head"], quantos: 3,
-        tinta: { "roupa:Swat": "reino-escuro", "proc:pluma": "reino", "proc:ombreira": "reino" },
-        emissivo: { "roupa:Visor": "#35e6ff" },
-        maos: { R: { proc: "fuzil", tam: 1.05, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
-        elmo: { estilo: "cristaluz", folga: 1.0, testa: 0.0, bochecha: 0, nuca: 0, semElmo: [] },
-        extras: ["ombreiras"],
+    // Cobre: o pastor latino já com ferramenta de metal: túnica de linho cru, pele no ombro e machado de cobre
+    Roma_Cobre: {
+        roupa: "roupa-pedra.glb", cabecas: ["Beach_Head", "cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "#c9b88f", "roupa:White": "#6b4f35", "roupa:Red_Dark": "#c9b88f" },
+        maos: { R: { proc: "machado_cobre", tam: 0.85, pega: 0.3, frente: 0.3, cima: 0.95, guarda: GUARDA_ARMA } },
+        extras: ["peles"],
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
+    // Bronze: o guerreiro de elmo de crista, couraça e grevas de bronze, lança e escudo redondo (como o da gravura dos lusitanos)
+    Roma_Bronze: null,
+    // Ouro: guerreiro profissional pago em moedas: gládio, escudo redondo dourado, couraça de bronze e capa curta na cor do reino
+    Roma_Ouro: {
+        roupa: "roupa-pedra.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "reino", "roupa:White": "#e6dcc0", "roupa:Red_Dark": "reino", "proc:capa": "reino", "proc:crista": "reino",
+                 "gladio:Red": "#5c4528", "gladio:Gold": "#d9b46a", "gladio:Grey": "#b9bdc2",
+                 "escudo-redondo:LightWood": "reino", "escudo-redondo:DarkWood": "reino-escuro", "escudo-redondo:Steel": "#c9a227", "escudo-redondo:LightSteel": "#e0bd4a", "escudo-redondo:White": "#e2d6b8" },
+        maos: { R: { arq: "gladio.glb", tam: 0.78, pega: -0.36, frente: 0.5, cima: 0.85, guarda: GUARDA_ARMA },
+                L: { arq: "escudo-redondo.glb", tam: 0.66, escudo: true, guarda: GUARDA_ESCUDO } },
+        elmo: { estilo: "bronze", folga: 1.04, testa: 0.04, bochecha: 0.2, nuca: 0.18, semElmo: [] },
+        extras: [["couraca", { estilo: "musculo" }], ["capa", { comprimento: 0.45 }]],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Industrial: soldado italiano de 1915: uniforme cinza-esverdeado, cinturões, capacete de aço e fuzil de ferrolho
+    Roma_Industrial: null,
+    // Atômica: soldado italiano de hoje: fardamento camuflado, colete, capacete de combate e fuzil de assalto
+    Roma_Atomica: null,
     Construtor: {
         roupa: "campones.glb", cabecas: [], quantos: 1,
         tinta: { "roupa:LightBlue": "reino" },
@@ -116,12 +132,20 @@ export const TIPOS = {
         extras: ["casaca", "cinturoes"],
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
-    // Futuro: armadura tática escura com as placas na cor do reino, viseira acesa e fuzil de plasma
+    // Industrial: uniforme cinza-esverdeado com a cor do reino no lenço, cinturões de couro, capacete de aço e fuzil de ferrolho
     Fuzileiro: {
+        roupa: "roupa-casaca.glb", cabecas: ["cabeca-barba.glb", "cabeca-curta.glb"], quantos: 3,
+        tinta: { "roupa:LightBrown": "#6f7560", "roupa:LightBlue": "#6f7560", "roupa:White": "#2a2520", "roupa:Red_Dark": "#2a2520" },
+        maos: { R: { proc: "fuzil_ferrolho", tam: 1.15, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
+        elmo: { estilo: "capacete_ferro", folga: 1.05, testa: 0.03, bochecha: 0, nuca: 0, semElmo: [] },
+        extras: ["cinturoes"],
+        poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
+    },
+    // Atômica: o soldado de hoje: fardamento camuflado, colete e capacete de combate, fuzil de assalto, as cores do reino só no ombro
+    Soldado: {
         roupa: "roupa-swat.glb", cabecas: ["Swat_Head"], quantos: 3,
-        tinta: { "roupa:Swat": "reino-escuro" },
-        emissivo: { "roupa:Visor": "#35e6ff" },
-        maos: { R: { proc: "fuzil", tam: 1.05, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
+        tinta: { "roupa:Swat": "#5b6048", "proc:ombreira": "reino" },
+        maos: { R: { proc: "fuzil_assalto", tam: 1.05, pega: 0.38, frente: 0.9, cima: 0.15, guarda: GUARDA_ARMA } },
         extras: ["ombreiras"],
         poses: { parado: "Sword_Idle", andando: "Walk_Loop", trabalhando: "Idle_Loop" },
     },
@@ -140,6 +164,11 @@ export const TIPOS = {
         poses: { parado: "Idle_Loop", andando: "Walk_Loop", trabalhando: "Fixing_Kneeling" },
     },
 };
+
+// Roma reaproveita o que é do mundo todo e só troca o que é romano
+TIPOS.Roma_Bronze = { ...TIPOS.Lanceiro, tinta: { ...TIPOS.Lanceiro.tinta, "roupa:LightBrown": "#d6c9a3" } };
+TIPOS.Roma_Industrial = { ...TIPOS.Fuzileiro, tinta: { ...TIPOS.Fuzileiro.tinta, "roupa:LightBrown": "#6a7258", "roupa:LightBlue": "#6a7258" } };
+TIPOS.Roma_Atomica = { ...TIPOS.Soldado, tinta: { ...TIPOS.Soldado.tinta, "roupa:Swat": "#6a6a50" } };
 
 // ossos da biblioteca de animações -> ossos dos nossos corpos
 const OSSOS = new Map(Object.entries({
@@ -356,16 +385,34 @@ function itemProc(scene, tipo, nome, corpo) {
         caixa("_fecho", ferro, 0.075, 0.07, 0.03, 0.025, 0.31, 0);
         caixa("_cao", ferro, 0.02, 0.05, 0.02, 0.0, 0.37, 0, 0.5);
         cil("_vareta", ferro, 0.012, 0.6, 0, 0.62, -0.04, 0.012, 5);
-    } else if (tipo === "fuzil") {
-        const casco = pbr(scene, "casco", "#2a2f36", { metal: 0.4, rug: 0.45 }), placa = pbr(scene, "placa", "#8b939c", { metal: 0.5, rug: 0.4 }), luz = pbr(scene, "plasma", "#30e0ff", { rug: 0.3, emissivo: "#30e0ff" });
-        caixa("_coronha", casco, 0.065, 0.24, 0.12, 0, 0.12, 0);
-        caixa("_corpo", casco, 0.085, 0.4, 0.13, 0, 0.42, 0);
-        caixa("_empunhadura", casco, 0.05, 0.16, 0.06, 0, 0.3, -0.1, 0.0);
-        caixa("_trilho", placa, 0.045, 0.34, 0.03, 0, 0.45, 0.085);
-        caixa("_celula", luz, 0.05, 0.22, 0.035, 0, 0.42, -0.085);
-        cil("_cano", casco, 0.05, 0.3, 0, 0.82, 0, 0.034, 8);
-        cil("_boca", luz, 0.04, 0.06, 0, 0.99, 0, 0.04, 8);
-        for (const y of [0.7, 0.88]) cil("_aro" + y, placa, 0.062, 0.03, 0, y, 0, 0.062, 8);
+    } else if (tipo === "fuzil_ferrolho") {
+        // fuzil de ferrolho (1900-1945): coronha de madeira, cano longo de aço, ferrolho e carregador embutido
+        const madeira = pbr(scene, "madeira", "#7a5530", { rug: 0.7 }), aco = pbr(scene, "aco", "#3b3f44", { metal: 0.45, rug: 0.45 });
+        caixa("_coronha", madeira, 0.055, 0.3, 0.1, 0, 0.15, 0, 0);
+        caixa("_pescoco", madeira, 0.04, 0.16, 0.055, 0, 0.36, 0.0);
+        caixa("_fuste", madeira, 0.038, 0.6, 0.045, 0, 0.7, 0);
+        cil("_cano", aco, 0.022, 0.95, 0, 0.76, 0, 0.02, 8);
+        caixa("_ferrolho", aco, 0.075, 0.016, 0.016, 0.035, 0.4, 0);
+        caixa("_carregador", aco, 0.03, 0.1, 0.05, 0, 0.36, -0.045);
+        caixa("_mira", aco, 0.015, 0.03, 0.03, 0, 1.22, 0.015);
+    } else if (tipo === "fuzil_assalto") {
+        // fuzil de assalto de hoje: polímero escuro, coronha curta, carregador curvo, trilho e mira
+        const preto = pbr(scene, "preto", "#24272b", { metal: 0.25, rug: 0.55 }), cinza = pbr(scene, "cinza", "#3d4147", { metal: 0.35, rug: 0.5 });
+        caixa("_coronha", preto, 0.05, 0.26, 0.1, 0, 0.14, 0);
+        caixa("_corpo", preto, 0.065, 0.4, 0.095, 0, 0.45, 0);
+        caixa("_guarda", cinza, 0.055, 0.28, 0.075, 0, 0.8, 0);
+        cil("_cano", cinza, 0.024, 0.3, 0, 1.08, 0, 0.022, 8);
+        caixa("_carregador", preto, 0.035, 0.17, 0.06, 0, 0.36, -0.085, 0.15);
+        caixa("_punho", preto, 0.042, 0.12, 0.05, 0, 0.3, -0.07, -0.25);
+        caixa("_trilho", cinza, 0.025, 0.36, 0.02, 0, 0.5, 0.06);
+        caixa("_mira", cinza, 0.03, 0.06, 0.035, 0, 0.64, 0.085);
+    } else if (tipo === "machado_cobre") {
+        // machado de cobre: lâmina chata e larga, avermelhada, encaixada num cabo de madeira
+        const cabo = pbr(scene, "cabo", "#5b3d22", { rug: 0.85 }), cobre = pbr(scene, "cobre", "#b8693a", { metal: 0.45, rug: 0.4 }), corda = pbr(scene, "corda", "#b79b6a", { rug: 0.95 });
+        cil("_cabo", cabo, 0.035, 0.95, 0, 0.45, 0, 0.03, 6);
+        const lamina = BABYLON.MeshBuilder.CreateCylinder(nome + "_lamina", { diameterTop: 0.03, diameterBottom: 0.2, height: 0.19, tessellation: 4 }, scene);
+        lamina.material = cobre; lamina.parent = raiz; lamina.rotation.z = Math.PI / 2; lamina.position = V(0.1, 0.88, 0); lamina.scaling.z = 0.22; partes.push(lamina);
+        for (const y of [0.83, 0.93]) cil("_amarra" + y, corda, 0.056, 0.03, 0, y, 0, 0.056, 7);
     } else if (tipo === "machado_pedra") {
         const cabo = pbr(scene, "cabo", "#5b3d22", { rug: 0.85 }), pedra = pbr(scene, "pedra", "#6f6c66", { rug: 0.95 }), corda = pbr(scene, "corda", "#b79b6a", { rug: 0.95 });
         cil("_cabo", cabo, 0.035, 0.95, 0, 0.45, 0, 0.03, 6);
@@ -716,17 +763,18 @@ function chapeu(scene, corpo, nome, g) {
             pb.push(V(-e * 0.4, y, z)); pt.push(V(e * 0.4, y - altura * 0.3 * t, z - g.fundura * 0.1 * t));
         }
         parte(BABYLON.MeshBuilder.CreateRibbon(nome + "_pluma", { pathArray: [pb, pt], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene), pluma);
-    } else if (g.estilo === "cristaluz") {
-        // crista de luz sobre o capacete tático, na cor do reino
-        const pluma = pbr(scene, "pluma", "#808080", { rug: 0.5, emissivo: "#707070", dupla: true });
-        const base = [], topo = [];
-        for (let i = 0; i <= 14; i++) {
-            const a = 0.1 + (Math.PI - 0.2) * i / 14, n = [0, Math.sin(a), Math.cos(a)];
-            const r = g.raio(n) * 1.02;
-            base.push(V(0, n[1] * r * altura, n[2] * r * g.fundura / 2));
-            topo.push(V(0, n[1] * r * altura + altura * (0.16 + 0.7 * Math.pow(Math.sin(Math.PI * i / 14), 0.9)), n[2] * r * g.fundura / 2 - (i > 8 ? (i - 8) * altura * 0.03 : 0)));
-        }
-        parte(BABYLON.MeshBuilder.CreateRibbon(nome + "_crista", { pathArray: [base, topo], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene), pluma);
+    } else if (g.estilo === "capacete_ferro") {
+        // capacete de aço da Primeira Guerra (Adrian/Brodie): cúpula lisa, aba curta em volta e crista baixa no topo
+        const aco = pbr(scene, "capacete", "#6b705a", { metal: 0.3, rug: 0.6, dupla: true });
+        parte(cupulaDe(scene, nome + "_copa", g, { k: 1.06, alto: 1.02, passos: 8, desce: e * 0.5 }), aco);
+        const { m } = abaDe(scene, nome + "_aba", g, { altura: a => e * 0.15 + altura * 0.06 * Math.pow(Math.abs(Math.cos(a)), 2), folga: a => 1.3 + 0.12 * Math.pow(Math.abs(Math.cos(a)), 2) });
+        parte(m, aco);
+    } else if (g.estilo === "capacete_moderno") {
+        // capacete de combate de hoje: casco liso que desce até as orelhas, com o trilho e a lente na frente
+        const lona = pbr(scene, "capacete", "#5b6048", { rug: 0.7, dupla: true }), lente = pbr(scene, "lente", "#1f2326", { metal: 0.2, rug: 0.5 });
+        parte(cupulaDe(scene, nome + "_copa", g, { k: 1.07, alto: 1.03, passos: 8, desce: e * 1.6 }), lona);
+        const trilho = parte(BABYLON.MeshBuilder.CreateBox(nome + "_trilho", { width: altura * 0.22, height: altura * 0.1, depth: altura * 0.12 }, scene), lente);
+        trilho.position = V(0, altura * 0.58, g.raio([0, 0.3, 1]) * g.fundura / 2 * 1.02);
     }
     for (const m of partes) corpo.meshes.push(m);
     corpo.transformNodes.push(suporte);
@@ -974,7 +1022,7 @@ export async function montarMolde(scene, pasta, tipo) {
                 return { x: centroL - cL + lado * (lado0 + e * 0.5), alto: aroU - baixoCara, comp, z: zMeio - cF };
             });
             const medidas = { largura, fundura, altura, e, raio, raioNuca, nasal, bochechas, nuca: nucaAlt, estilo: t.elmo.estilo };
-            const suporte = ["tricornio", "morriao", "cristaluz"].includes(t.elmo.estilo) ? chapeu(scene, corpo, "elmo@" + nomeBase, medidas)
+            const suporte = ["tricornio", "morriao", "capacete_ferro", "capacete_moderno"].includes(t.elmo.estilo) ? chapeu(scene, corpo, "elmo@" + nomeBase, medidas)
                 : elmoAberto(scene, corpo, "elmo@" + nomeBase, medidas);
             suporte.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(latL, eixoL, fzL);
             suporte.position = latL.scale(cL).add(eixoL.scale(aroU)).add(fzL.scale(cF));

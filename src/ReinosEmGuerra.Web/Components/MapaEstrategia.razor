@@ -70,7 +70,7 @@
                     <span><em>Tecnologia</em> @partida.Tecnologia.Nome()</span>
                 </div>
                 <div class="trilha" style="--p:@progEra">
-                    @for (var i = 0; i <= (int)Era.Futuro; i++)
+                    @for (var i = 0; i <= (int)Era.Atomica; i++)
                     {
                         var classeSeg = "seg " + (i < eraMundo ? "cheio" : i == eraMundo ? "atual" : "") + (i == eraTec ? " tec" : "");
                         var nomeSeg = ((Era)i).Nome() + (i == eraTec ? " · sua tecnologia" : "");
@@ -109,10 +109,19 @@
             </div>
         </div>
 
+        <button type="button" class="voltar botao-hud botao-pesquisa" @onclick="() => _arvore = !_arvore" aria-pressed="@(_arvore.ToString().ToLowerInvariant())">
+            <Icone Nome="pesquisa" /> Pesquisa@(partida.PesquisaEmAndamento is { } pe ? $" · {pe.Nome}" : "")
+        </button>
+
         <button type="button" class="voltar botao-hud botao-visao" @onclick="AlternarVisao" disabled="@(_animando || (_em3D && !_pronto3d))"
                 title="Atalho: Ctrl" aria-pressed="@(_em3D.ToString().ToLowerInvariant())">
             <Icone Nome="mundo" /> @(_em3D ? "Ver em 2D" : "Ver em 3D")
         </button>
+
+        @if (_arvore)
+        {
+            <ArvoreDePesquisa Partida="partida" Foco="_foco" AoEscolher="d => _foco = d" AoFechar="() => _arvore = false" />
+        }
 
         <button type="button" class="botao-principal passar-turno" @onclick="PassarTurno" disabled="@(Desenho is null || _animando)">
             <span class="pt-rotulo">Passar turno</span>
@@ -158,7 +167,7 @@
                     @if (tropa.Tarefa is { } tarefa)
                     {
                         <p class="destaque"><Icone Nome="relogio" />
-                            <span>@(tarefa.Tipo == TipoDeTarefa.ConstruirCasa ? $"Construindo: {(partida.ObraEm(tarefa.Onde) ?? TipoDeObra.Casa).Nome().ToLowerInvariant()}" : tarefa.Tipo == TipoDeTarefa.FundarCidade ? "Fundando uma cidade" : tarefa.Tipo == TipoDeTarefa.Pesquisar ? $"Pesquisando: {partida.PesquisaEmAndamento?.Nome()}" : $"Explorando: {partida.Locais[tarefa.Onde].Nome.ToLowerInvariant()}")<br />
+                            <span>@(tarefa.Tipo == TipoDeTarefa.ConstruirCasa ? $"Construindo: {(partida.ObraEm(tarefa.Onde) ?? TipoDeObra.Casa).Nome().ToLowerInvariant()}" : tarefa.Tipo == TipoDeTarefa.FundarCidade ? "Fundando uma cidade" : tarefa.Tipo == TipoDeTarefa.Pesquisar ? $"Pesquisando: {partida.PesquisaEmAndamento?.Nome}" : $"Explorando: {partida.Locais[tarefa.Onde].Nome.ToLowerInvariant()}")<br />
                             falta@(tarefa.TurnosRestantes > 1 ? "m" : "") @tarefa.TurnosRestantes turno@(tarefa.TurnosRestantes > 1 ? "s" : "")</span></p>
                     }
                     else
@@ -177,24 +186,26 @@
                         @if (tropa.Tipo == TipoDeUnidade.Cientista)
                         {
                             <section class="secao">
-                                @if (partida.Tecnologia.Proxima() is { } proxEra)
+                                @{ var alvo = _foco ?? partida.Sugestao; }
+                                @if (alvo is not null)
                                 {
-                                    <h4><Icone Nome="pesquisa" /> Pesquisar: @proxEra.Nome()</h4>
+                                    <h4><Icone Nome="pesquisa" /> Pesquisar: @alvo.Nome</h4>
                                     <p class="chips">
-                                        <span class="chip"><Icone Nome="ouro" /> @Custos.Pesquisa(proxEra).Ouro</span>
-                                        <span class="chip"><Icone Nome="relogio" /> @Custos.TurnosDePesquisa(proxEra) turnos</span>
+                                        <span class="chip"><Icone Nome="ouro" /> @alvo.Custo.Ouro</span>
+                                        <span class="chip"><Icone Nome="relogio" /> @alvo.Turnos turnos</span>
                                     </p>
-                                    <p class="nota">Só na zona de pesquisa.</p>
+                                    <p class="nota">@alvo.Bonus.Texto(). Só na zona de pesquisa.</p>
                                 }
                                 else
                                 {
                                     <h4><Icone Nome="pesquisa" /> Pesquisa</h4>
                                 }
-                                @if (partida.PorQueNaoPesquisa(tropa) is { } motivoPesq)
+                                <button type="button" class="botao-secundario" @onclick="() => _arvore = true">Escolher na árvore</button>
+                                @if (partida.PorQueNaoPesquisa(tropa, alvo) is { } motivoPesq)
                                 {
                                     <p class="motivo"><Icone Nome="aviso" /> <span>@motivoPesq</span></p>
                                 }
-                                <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoPesquisa(tropa) is not null || _animando)" @onclick="() => Agir(() => partida.Pesquisar(tropa))">
+                                <button type="button" class="botao-principal" disabled="@(partida.PorQueNaoPesquisa(tropa, alvo) is not null || _animando)" @onclick="() => Agir(() => { var ok = partida.Pesquisar(tropa, alvo); if (ok) _foco = null; return ok; })">
                                     Pesquisar aqui
                                 </button>
                             </section>
@@ -301,10 +312,10 @@
                             <h4><Icone Nome="pesquisa" /> Tecnologia</h4>
                             <p class="linha-forte">@partida.Tecnologia.Nome()</p>
                             <p class="nota">Guerreiro: @partida.TropaAtual.Nome (@partida.TropaAtual.Equipamento).
-                                @if (partida.PesquisaEmAndamento is { } emPesquisa) { <text>Pesquisando: @emPesquisa.Nome()</text> }
-                                else if (partida.Tecnologia.Proxima() is not null) { <text>Para avançar, leve um cientista à zona de pesquisa.</text> }
-                                else { <text>Todas as eras já foram descobertas.</text> }
+                                @if (partida.PesquisaEmAndamento is { } emPesquisa) { <text>Pesquisando: @emPesquisa.Nome</text> }
+                                else { <text>@partida.DescobertasDaEra(partida.Tecnologia) de @Custos.PesquisasPorEra descobertas para a próxima era.</text> }
                             </p>
+                            <button type="button" class="botao-secundario" @onclick="() => _arvore = true">Abrir árvore de pesquisa</button>
                         </section>
 
                         @if (partida.ObraAtual is { } obra)
@@ -317,7 +328,7 @@
                             <section class="secao">
                                 <h4><Icone Nome="obra" /> Evoluir para @proximo.Nome()</h4>
                                 <p class="chips">
-                                    <span class="chip"><Icone Nome="ouro" /> @proximo.CustoDaObra().Ouro</span>
+                                    <span class="chip"><Icone Nome="ouro" /> @partida.CustoDeEvoluir(proximo).Ouro</span>
                                     <span class="chip"><Icone Nome="relogio" /> @proximo.TurnosDeObra() turnos</span>
                                     <span class="chip"><Icone Nome="territorio" /> @proximo.TerritorioMinimo()</span>
                                 </p>
@@ -426,6 +437,8 @@
     private Celula? _selecionada;
     private Unidade? _tropa;          // tropa escolhida pelo jogador
     private bool _animando;
+    private bool _arvore;             // a árvore de pesquisa está aberta
+    private Descoberta? _foco;        // a descoberta que o jogador marcou como foco da pesquisa
 
     // os dois desenhistas
     private IJSObjectReference? _mod2d, _mod3d;
@@ -693,7 +706,7 @@
 
     /// <summary>Quanto da era atual do mundo já passou (0 a 1); na última era fica cheio.</summary>
     private static double ProgressoDaEra(Partida partida) =>
-        partida.EraDaPartida == Era.Futuro ? 1 : ((partida.Turno - 1) % Custos.TurnosPorEra) / (double)Custos.TurnosPorEra;
+        partida.EraDaPartida == Era.Atomica ? 1 : ((partida.Turno - 1) % Custos.TurnosPorEra) / (double)Custos.TurnosPorEra;
 
     private static string TextoRenda(Recursos r) =>
         r == Recursos.Nenhum ? "nada" : string.Join(" e ", new[] { r.Ouro > 0 ? $"{r.Ouro} ouro" : null, r.Comida > 0 ? $"{r.Comida} comida" : null }.Where(t => t is not null));

@@ -16,19 +16,23 @@ public static class LinhaDoGuerreiro
     /// <summary>A tropa de todos os reinos em cada era (índice = era).</summary>
     private static readonly Tropa[] Comuns =
     [
-        new("Batedor",      Era.Pedra,    "bastão",                    8,  new(15, 0)),
-        new("Lanceiro",     Era.Antiga,   "lança e escudo de madeira", 10, new(22, 0)),
-        new("Espadachim",   Era.Medieval, "espada e escudo",           12, new(30, 0)),
-        new("Mosqueteiro",  Era.Polvora,  "mosquete",                  14, new(40, 0)),
-        new("Fuzileiro",    Era.Futuro,   "fuzil de plasma",           18, new(55, 0)),
+        new("Batedor",        Era.Pedra,      "bastão e lança de pedra",           8,  new(15, 0)),
+        new("Machadeiro",     Era.Cobre,      "machado de cobre e arco simples",   9,  new(18, 0)),
+        new("Lanceiro",       Era.Bronze,     "lança de bronze e escudo redondo",  11, new(24, 0)),
+        new("Espadachim",     Era.Ferro,      "espada de ferro e escudo",          13, new(30, 0)),
+        new("Mercenário",     Era.Ouro,       "espada, elmo de bronze e soldo em moedas", 14, new(36, 0)),
+        new("Homem de armas", Era.Aco,        "espada, armadura de placas e besta", 16, new(42, 0)),
+        new("Mosqueteiro",    Era.Polvora,    "mosquete",                          17, new(50, 0)),
+        new("Fuzileiro",      Era.Industrial, "fuzil de ferrolho e capacete",      19, new(60, 0)),
+        new("Soldado",        Era.Atomica,    "fuzil de assalto, colete e capacete", 22, new(75, 0)),
     ];
 
     /// <summary>Tropas exclusivas: substituem a comum daquela era, só para aquele reino.</summary>
     private static readonly Tropa[] Especiais =
     [
-        new("Legionário",        Era.Antiga,   "gládio e escudo retangular", 12, new(26, 0), ImperadorId.JulioCesar),
-        new("Arqueiro montado",  Era.Medieval, "arco curto e cavalo",        12, new(34, 0), ImperadorId.GengisKhan),
-        new("Besteiro",          Era.Antiga,   "besta de repetição",         10, new(24, 0), ImperadorId.QinShiHuang),
+        new("Legionário",        Era.Ferro, "gládio e escudo retangular", 14, new(34, 0), ImperadorId.JulioCesar),
+        new("Arqueiro montado",  Era.Aco,   "arco curto e cavalo",        15, new(46, 0), ImperadorId.GengisKhan),
+        new("Besteiro",          Era.Ferro, "besta de repetição",         12, new(32, 0), ImperadorId.QinShiHuang),
     ];
 
     /// <summary>A tropa que o reino treina quando está nesta era (a exclusiva, se tiver uma).</summary>

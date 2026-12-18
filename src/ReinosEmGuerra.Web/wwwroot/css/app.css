@@ -631,7 +631,7 @@ h1 { margin: 0; line-height: 0; }
 .barra-reino .eras { flex-direction: column; align-items: stretch; gap: 5px; min-width: 215px; }
 .barra-reino .eras-textos { display: grid; gap: 1px; font-size: 0.8rem; }
 .barra-reino .eras-textos em { display: inline-block; min-width: 92px; }
-.barra-reino .trilha { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 1px; }
+.barra-reino .trilha { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; margin-top: 1px; }
 
 .barra-reino .seg {
     position: relative;
@@ -999,3 +999,63 @@ h1 { margin: 0; line-height: 0; }
 }
 
 .aviso-desempenho p { margin: 0; }
+
+/* ---------- Árvore de pesquisa ---------- */
+.botao-pesquisa { left: 16px; top: 68px; max-width: 280px; }
+.botao-pesquisa[aria-pressed=true] { border-color: var(--ouro-forte); color: var(--ouro-forte); }
+
+.painel-jogo .botao-secundario {
+    margin-top: 6px;
+    width: 100%;
+    min-height: 34px;
+    background: transparent;
+    border: 1px solid var(--filete);
+    color: var(--texto);
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+}
+.painel-jogo .botao-secundario:hover { border-color: var(--ouro-forte); color: var(--ouro-forte); }
+
+.arvore {
+    position: fixed;
+    inset: 12px 12px 84px 12px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, rgb(24, 25, 29), rgb(14, 15, 18));
+    border: 1px solid var(--filete);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.arvore-topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--filete); }
+.arvore-topo h2 { margin: 0; font-family: var(--titulo); font-size: 1.1rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ouro-forte); }
+.arvore-topo p { margin: 4px 0 0; font-size: 0.82rem; color: var(--texto-suave); }
+.arvore-topo b { color: var(--texto); }
+.arvore-corpo { flex: 1; overflow: auto; padding: 12px 18px; }
+.arvore-grade { display: grid; grid-template-columns: 120px repeat(6, minmax(130px, 1fr)); gap: 6px; min-width: 900px; }
+.arvore-ramo { padding: 6px 8px; border-bottom: 2px solid var(--ouro); display: flex; flex-direction: column; position: sticky; top: -12px; background: rgba(20, 21, 25, 0.98); z-index: 1; }
+.arvore-ramo b { font-family: var(--titulo); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ouro-forte); }
+.arvore-ramo small { color: var(--texto-suave); font-size: 0.7rem; }
+.arvore-era { display: flex; flex-direction: column; justify-content: center; padding: 4px 6px; font-size: 0.78rem; color: var(--texto-suave); border-right: 1px solid rgba(255, 255, 255, 0.08); }
+.arvore-era.atual { color: var(--ouro-forte); border-right-color: var(--ouro); }
+.arvore-era b { font-weight: 600; }
+
+.arvore .no {
+    display: flex; flex-direction: column; gap: 2px; text-align: left;
+    min-height: 62px; padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--texto); font: inherit; cursor: pointer;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.arvore .no-nome { font-size: 0.82rem; font-weight: 600; }
+.arvore .no-efeito { font-size: 0.7rem; color: var(--texto-suave); }
+.arvore .no-custo, .arvore .no-selo { margin-top: auto; font-size: 0.68rem; color: var(--ouro); font-variant-numeric: tabular-nums; }
+.arvore .no.livre:hover { border-color: var(--ouro); background: rgba(217, 180, 106, 0.1); }
+.arvore .no.foco { border-color: var(--ouro-forte); box-shadow: inset 0 0 0 1px var(--ouro-forte); background: rgba(217, 180, 106, 0.16); }
+.arvore .no.feito { background: rgba(217, 180, 106, 0.12); border-color: rgba(217, 180, 106, 0.5); cursor: default; }
+.arvore .no.andando { border-color: #6aa6d9; cursor: default; }
+.arvore .no.andando .no-selo { color: #8ec2ee; }
+.arvore .no.trava { opacity: 0.38; cursor: not-allowed; }
+.arvore-pe { padding: 10px 18px; border-top: 1px solid var(--filete); min-height: 66px; font-size: 0.85rem; }
+.arvore-pe p { margin: 2px 0 0; }
+.arvore-pe .nota { color: var(--texto-suave); }

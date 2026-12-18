@@ -1,0 +1,84 @@
+@using ReinosEmGuerra.Core
+@using ReinosEmGuerra.Core.Jogo
+
+@*
+    A árvore de pesquisa: 6 ramos (colunas) × 9 eras (linhas). O jogador escolhe onde focar:
+    quem segue por Navegação enxerga mais longe, quem segue por Agricultura cresce mais rápido.
+    Três descobertas de uma era abrem a seguinte. A regra toda fica no Core (Arvore e Partida).
+*@
+<div class="arvore" role="dialog" aria-modal="true" aria-label="Árvore de pesquisa">
+    <header class="arvore-topo">
+        <div>
+            <h2>Árvore de pesquisa</h2>
+            <p>
+                Mundo: <b>@Partida.EraDaPartida.Nome()</b> · Sua tecnologia: <b>@Partida.Tecnologia.Nome()</b>
+                · @Partida.DescobertasDaEra(Partida.Tecnologia) de @Custos.PesquisasPorEra descobertas para a próxima era
+            </p>
+        </div>
+        <button type="button" class="voltar" @onclick="() => AoFechar.InvokeAsync()">Fechar</button>
+    </header>
+
+    <div class="arvore-corpo">
+        <div class="arvore-grade">
+            <div class="arvore-canto"></div>
+            @foreach (var ramo in Enum.GetValues<Ramo>())
+            {
+                <div class="arvore-ramo" title="@ramo.DescricaoDoRamo()">
+                    <b>@ramo.NomeDoRamo()</b>
+                    <small>@ramo.DescricaoDoRamo()</small>
+                </div>
+            }
+
+            @foreach (var era in Enum.GetValues<Era>())
+            {
+                var eraAtual = era == Partida.Tecnologia;
+                <div class="arvore-era @(eraAtual ? "atual" : "")">
+                    <b>@era.Nome()</b>
+                    <small>@Partida.DescobertasDaEra(era)/@Custos.PesquisasPorEra</small>
+                </div>
+                @foreach (var ramo in Enum.GetValues<Ramo>())
+                {
+                    var d = Arvore.De(ramo, era);
+                    var feita = Partida.JaDescobriu(d);
+                    var andando = Partida.PesquisaEmAndamento?.Id == d.Id;
+                    var foco = Foco?.Id == d.Id;
+                    var libera = era <= Partida.Tecnologia;
+                    var classe = "no " + (feita ? "feito" : andando ? "andando" : libera ? "livre" : "trava") + (foco ? " foco" : "");
+                    <button type="button" class="@classe" disabled="@(feita || andando || !libera)"
+                            title="@d.Nome: @d.Bonus.Texto()" @onclick="() => AoEscolher.InvokeAsync(foco ? null : d)">
+                        <span class="no-nome">@d.Nome</span>
+                        <span class="no-efeito">@d.Bonus.Texto()</span>
+                        @if (feita) { <span class="no-selo">descoberta</span> }
+                        else if (andando) { <span class="no-selo">em estudo</span> }
+                        else if (libera) { <span class="no-custo">@d.Custo.Ouro ouro · @d.Turnos t</span> }
+                    </button>
+                }
+            }
+        </div>
+    </div>
+
+    <footer class="arvore-pe">
+        @if (Foco is { } f)
+        {
+            <div>
+                <b>Foco: @f.Nome</b> <small>(@f.Ramo.NomeDoRamo(), @f.Era.Nome())</small>
+                <p>@f.Bonus.Texto() · @f.Custo.Ouro ouro · @f.Turnos turnos</p>
+                <p class="nota">
+                    @if (Partida.PorQueNaoDescobre(f) is { } motivo) { <text>@motivo</text> }
+                    else { <text>Leve o cientista até a zona de pesquisa e escolha "Pesquisar aqui".</text> }
+                </p>
+            </div>
+        }
+        else
+        {
+            <p class="nota">Toque numa descoberta disponível para marcá-la como foco da pesquisa. Descobertas de eras que ainda não chegaram ficam bloqueadas.</p>
+        }
+    </footer>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Partida Partida { get; set; } = default!;
+    [Parameter] public Descoberta? Foco { get; set; }
+    [Parameter] public EventCallback<Descoberta?> AoEscolher { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+}
